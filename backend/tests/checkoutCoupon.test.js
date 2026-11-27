@@ -1,3 +1,5 @@
+// Checks 100% coupons and Razorpay minimum amounts.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Campaign from "../src/models/Campaign.js";

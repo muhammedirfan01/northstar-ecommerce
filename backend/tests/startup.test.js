@@ -1,3 +1,5 @@
+// Checks environment loading and server-port configuration.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, unlink, rmdir } from "node:fs/promises";

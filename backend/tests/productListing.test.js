@@ -1,3 +1,5 @@
+// Checks admin product sorting, summaries and pagination.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import Product from "../src/models/Product.js";

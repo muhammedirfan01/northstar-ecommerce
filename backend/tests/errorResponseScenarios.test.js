@@ -1,3 +1,5 @@
+// Checks error messages, status codes and retry headers.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import errorHandler from "../src/middlewares/errorHandler.js";

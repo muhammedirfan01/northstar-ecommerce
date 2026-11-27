@@ -1,3 +1,5 @@
+// Checks deletion/restoration of legacy products.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Product from "../src/models/Product.js";

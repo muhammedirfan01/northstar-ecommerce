@@ -1,3 +1,5 @@
+// Checks recovery OTPs, reset tokens and password changes.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

@@ -1,3 +1,5 @@
+// Checks payment-window failures, retries and cancellation races.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";

@@ -1,3 +1,5 @@
+// Checks return submission, cancellation, review and receipt.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

@@ -1,3 +1,5 @@
+// Checks valid, outdated and blocked-account sessions.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import User from "../src/models/User.js";

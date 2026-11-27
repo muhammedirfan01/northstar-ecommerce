@@ -1,3 +1,5 @@
+// Checks duplicate checkout requests and forged input.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";

@@ -1,3 +1,5 @@
+// Checks checkout responses and endpoint authentication.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import ShoppingList from "../src/models/ShoppingList.js";

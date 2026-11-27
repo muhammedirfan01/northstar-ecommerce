@@ -1,3 +1,5 @@
+// Checks order status changes and COD payment recording.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Order from "../src/models/Order.js";

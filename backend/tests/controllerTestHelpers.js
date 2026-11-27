@@ -1,4 +1,4 @@
-// Test support: call the real controller and inspect its response without starting a server.
+// Runs controllers and validation functions so tests can check their results.
 export async function controllerData(controller, req) {
   let status = 200;
   let result;

@@ -1,3 +1,5 @@
+// Checks support-status updates and edits made at the same time.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import SupportRequest from "../src/models/SupportRequest.js";

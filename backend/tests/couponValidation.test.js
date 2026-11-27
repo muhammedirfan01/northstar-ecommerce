@@ -1,3 +1,5 @@
+// Checks coupon fields, dates, limits and statuses.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateCouponForm, validateCouponFilters, getCouponStatus, getCouponFilter } from "../src/services/adminCouponService.js";

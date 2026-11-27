@@ -1,3 +1,5 @@
+// Checks refund amounts, payment references and duplicate processing.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Order from "../src/models/Order.js";

@@ -1,3 +1,5 @@
+// Checks profile uploads and image cleanup.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { Writable } from "node:stream";

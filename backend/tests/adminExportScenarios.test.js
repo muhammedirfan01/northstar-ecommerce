@@ -1,3 +1,5 @@
+// Checks CSV formatting, exports and formula protection.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Order from "../src/models/Order.js";

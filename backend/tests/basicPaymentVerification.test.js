@@ -1,3 +1,5 @@
+// Checks payment signatures, amounts and duplicate verification.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";

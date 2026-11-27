@@ -1,3 +1,5 @@
+// Checks catalog validation and uploaded image contents.
+
 import { validateCategoryForm } from "../src/services/categoryService.js";
 import { validateProductForm } from "../src/services/productService.js";
 import { validateVariantForm } from "../src/services/variantService.js";

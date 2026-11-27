@@ -1,3 +1,5 @@
+// Checks product/category deletion, restoration and availability.
+
 import Campaign from "../src/models/Campaign.js";
 import test from "node:test";
 import assert from "node:assert/strict";

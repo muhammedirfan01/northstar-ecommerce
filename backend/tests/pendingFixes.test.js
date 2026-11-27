@@ -1,3 +1,5 @@
+// Checks subcategory filters, status sorting and variant image rules.
+
 import Campaign from "../src/models/Campaign.js";
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";

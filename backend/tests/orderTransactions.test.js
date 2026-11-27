@@ -1,3 +1,5 @@
+// Checks real checkout transactions, rollback, requests made at the same time and stock restoration.
+
 import { Writable } from "node:stream";
 import { v2 as cloudinary } from "cloudinary";
 import { sendMessage } from "../src/services/supportService.js";

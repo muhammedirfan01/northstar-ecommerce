@@ -1,3 +1,5 @@
+// Checks PIN verification, caching and provider failures.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { postalDirectory, validatePostalAddress } from "../src/services/postalService.js";

@@ -1,3 +1,5 @@
+// Checks cart prices, availability and quantity limits.
+
 import { productIsAvailable } from "../src/services/catalogService.js";
 import { validationCase } from "./controllerTestHelpers.js";
 import test from "node:test";

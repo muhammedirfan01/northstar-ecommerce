@@ -1,3 +1,5 @@
+// Checks category creation, duplicates, hierarchy and image uploads.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Writable } from "node:stream";

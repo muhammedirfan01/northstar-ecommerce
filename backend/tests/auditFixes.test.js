@@ -1,3 +1,5 @@
+// Checks stock-edit conflicts, variant deletion and related regressions.
+
 import test, { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import Product from "../src/models/Product.js";

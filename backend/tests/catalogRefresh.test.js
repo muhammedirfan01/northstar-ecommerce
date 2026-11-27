@@ -1,3 +1,5 @@
+// Checks category hierarchy and variant configuration.
+
 import { validateCategoryForm } from "../src/services/categoryService.js";
 import { validateVariantForm, validateVariantOptions } from "../src/services/variantService.js";
 import { validationCase } from "./controllerTestHelpers.js";

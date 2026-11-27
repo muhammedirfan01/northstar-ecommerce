@@ -1,3 +1,5 @@
+// Checks wallet debits, refunds, balances and transaction ownership.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import User from "../src/models/User.js";

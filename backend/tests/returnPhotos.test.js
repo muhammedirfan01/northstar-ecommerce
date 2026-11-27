@@ -1,3 +1,5 @@
+// Checks return-photo uploads, access control and cleanup.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { Writable } from "node:stream";

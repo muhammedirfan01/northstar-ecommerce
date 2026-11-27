@@ -1,3 +1,5 @@
+// Checks public catalog endpoints and responses.
+
 import errorHandler from "../src/middlewares/errorHandler.js";
 import test from "node:test";
 import assert from "node:assert/strict";

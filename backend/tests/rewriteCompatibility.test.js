@@ -1,3 +1,5 @@
+// Checks controller responses, cookies, photos and address behaviour.
+
 import Campaign from "../src/models/Campaign.js";
 import { postalDirectory } from "../src/services/postalService.js";
 import test, { afterEach, mock } from "node:test";

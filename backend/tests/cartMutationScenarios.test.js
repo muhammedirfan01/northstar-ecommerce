@@ -1,3 +1,5 @@
+// Checks quantity changes, removal, stock limits and wishlist capacity.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Product from "../src/models/Product.js";

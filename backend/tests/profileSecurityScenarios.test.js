@@ -1,3 +1,5 @@
+// Checks email/password verification and session updates.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import User from "../src/models/User.js";

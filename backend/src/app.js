@@ -15,6 +15,7 @@ import orderRoutes from "./routes/orderRoutes.js";
 function createApp() {
   getJwtSecret();
   const app = express();
+  app.set("trust proxy", "loopback");
   app.use(
     cors({
       origin: process.env.CLIENT_URL,

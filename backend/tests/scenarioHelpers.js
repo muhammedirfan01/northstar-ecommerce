@@ -1,4 +1,4 @@
-// Test doubles for database boundaries. Services and validators remain real.
+// Provides sample users, orders, IDs, and database responses for the tests.
 export const ids = {
   user: "111111111111111111111111",
   product: "222222222222222222222222",

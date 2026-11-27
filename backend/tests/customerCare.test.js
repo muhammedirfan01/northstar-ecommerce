@@ -1,3 +1,5 @@
+// Checks postal verification and support-form validation.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

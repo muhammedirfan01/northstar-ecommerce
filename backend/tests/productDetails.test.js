@@ -1,3 +1,5 @@
+// Checks product presentation and variant validation.
+
 import { validateProductForm } from "../src/services/productService.js";
 import { validateVariantForm, validateVariantOptions } from "../src/services/variantService.js";
 import { validationCase } from "./controllerTestHelpers.js";

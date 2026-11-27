@@ -1,3 +1,5 @@
+// Checks address limits, defaults, ownership and edits made at the same time.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import User from "../src/models/User.js";

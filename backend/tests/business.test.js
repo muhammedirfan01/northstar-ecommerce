@@ -1,3 +1,5 @@
+// Checks campaign validation and sales-report date boundaries.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateOfferForm } from "../src/services/campaignService.js";

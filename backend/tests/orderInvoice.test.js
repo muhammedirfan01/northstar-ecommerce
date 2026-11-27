@@ -1,3 +1,5 @@
+// Checks generated invoice contents and PDF output.
+
 import { STORE } from "../src/constants/store.js";
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";

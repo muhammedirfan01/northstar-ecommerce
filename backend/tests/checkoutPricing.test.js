@@ -1,3 +1,5 @@
+// Checks shipping charges and final totals.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Product from "../src/models/Product.js";

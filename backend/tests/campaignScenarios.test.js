@@ -1,3 +1,5 @@
+// Checks campaign targets, discount calculations and coupon combinations.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Product from "../src/models/Product.js";

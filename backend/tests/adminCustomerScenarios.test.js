@@ -1,3 +1,5 @@
+// Checks customer blocking and ending old login sessions.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import User from "../src/models/User.js";

@@ -1,3 +1,5 @@
+// Checks real sales totals, refunds, rankings and pagination.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

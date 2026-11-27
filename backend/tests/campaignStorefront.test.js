@@ -1,3 +1,5 @@
+// Checks consistent offer prices across shopping pages.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Product from "../src/models/Product.js";

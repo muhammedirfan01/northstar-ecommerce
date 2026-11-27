@@ -1,3 +1,5 @@
+// Checks password login and Google account handling.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { OAuth2Client } from "google-auth-library";

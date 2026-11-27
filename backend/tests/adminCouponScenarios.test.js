@@ -1,3 +1,5 @@
+// Checks coupon editing, deletion, restoration and usage protection.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import Coupon from "../src/models/Coupon.js";

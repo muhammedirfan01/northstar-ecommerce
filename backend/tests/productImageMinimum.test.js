@@ -1,3 +1,5 @@
+// Checks gallery limits and image ownership.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Product from "../src/models/Product.js";

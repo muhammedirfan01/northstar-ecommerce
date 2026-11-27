@@ -1,3 +1,5 @@
+// Checks stock changes, history, retries and outdated data.
+
 import test, { afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

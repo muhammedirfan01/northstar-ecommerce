@@ -1,3 +1,5 @@
+// Checks support-request searches, filters and pagination.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import SupportRequest from "../src/models/SupportRequest.js";
