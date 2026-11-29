@@ -1,8 +1,8 @@
 import { catalogWriteLimiter } from "../middlewares/rateLimiters.js";
 import { Router } from "express";
 import catalogUpload from "../middlewares/catalogUpload.js";
-import * as category from "../controllers/categoryController.js";
-import * as product from "../controllers/productController.js";
+import * as category from "../controllers/adminController.js";
+import * as product from "../controllers/adminController.js";
 const router = Router();
 // adminRoutes mounts this router after its authentication and admin checks.
 
@@ -10,13 +10,13 @@ router.get("/categories", category.listCategories);
 router.post(
   "/categories",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   category.addCategory,
 );
 router.patch(
   "/categories/:id",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   category.saveCategory,
 );
 router.patch(
@@ -30,13 +30,13 @@ router.get("/products/:id", product.getProduct);
 router.post(
   "/products",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   product.saveProduct,
 );
 router.patch(
   "/products/:id",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   product.saveProduct,
 );
 router.patch(
@@ -48,13 +48,13 @@ router.delete("/products/:id", catalogWriteLimiter, product.deleteProduct);
 router.post(
   "/products/:id/variants",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   product.saveVariant,
 );
 router.patch(
   "/products/:id/variants/:variantId",
   catalogWriteLimiter,
-  catalogUpload,
+  catalogUpload.array("images", 6),
   product.saveVariant,
 );
 router.delete(

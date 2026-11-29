@@ -9,26 +9,26 @@ import Product from "../src/models/Product.js";
 import Order from "../src/models/Order.js";
 import ShoppingList from "../src/models/ShoppingList.js";
 import { OAuth2Client } from "google-auth-library";
-import { googleSignIn } from "../src/controllers/googleAuthController.js";
+import { googleSignIn } from "../src/controllers/authController.js";
 import {
   getWishlist,
   addToWishlist,
   removeFromWishlist,
-} from "../src/controllers/shoppingController.js";
+} from "../src/controllers/shopperController.js";
 import {
   saveVariant,
   deleteVariant,
-} from "../src/controllers/productController.js";
+} from "../src/controllers/adminController.js";
 import ProfileVerification from "../src/models/ProfileVerification.js";
-import { startLogin } from "../src/controllers/loginController.js";
-import { changePassword } from "../src/controllers/profileSecurityController.js";
+import { startLogin } from "../src/controllers/authController.js";
+import { changePassword } from "../src/controllers/profileController.js";
 import { getPhoto } from "../src/controllers/profileController.js";
 import { getCustomerPhoto } from "../src/controllers/adminController.js";
 import {
   addAddress,
   deleteAddress,
   editAddress,
-} from "../src/controllers/addressController.js";
+} from "../src/controllers/profileController.js";
 import { hashPassword } from "../src/utils/password.js";
 import { hashOtp } from "../src/utils/otp.js";
 import { getLoginData } from "../src/utils/jwt.js";

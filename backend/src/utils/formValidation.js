@@ -1,6 +1,5 @@
 // Check common form values before a service uses them.
 import { createValidationError } from "./validation.js";
-
 export function validateForm(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw createValidationError("Invalid form.", "form");

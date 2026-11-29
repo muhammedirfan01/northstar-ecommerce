@@ -5,8 +5,6 @@ const cartItemSchema = new mongoose.Schema({
   variantId: { type: mongoose.Schema.Types.ObjectId, default: null },
   quantity: { type: Number, required: true, min: 1, validate: Number.isInteger },
 });
-
-// Cart and wishlist share one customer record so adding to cart can update both atomically.
 const shoppingListSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
   cart: { type: [cartItemSchema], default: [], validate: (items) => items.length <= 50 },

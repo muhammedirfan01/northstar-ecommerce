@@ -1,4 +1,3 @@
-// Create an error when a submitted form value is invalid.
 export function createValidationError(message, fieldName) {
   const error = new Error(message);
   error.field = fieldName; // Record which input caused the error, such as "email".

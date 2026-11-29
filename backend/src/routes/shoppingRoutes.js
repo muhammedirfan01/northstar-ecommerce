@@ -2,7 +2,7 @@ import noCache from "../middlewares/noCache.js";
 import { shoppingLimiter } from "../middlewares/rateLimiters.js";
 import { Router } from "express";
 import { requireAuth, requireCustomer } from "../middlewares/auth.js";
-import * as shopping from "../controllers/shoppingController.js";
+import * as shopping from "../controllers/shopperController.js";
 const router = Router();
 router.use(noCache);
 router.use(["/cart", "/wishlist"], requireAuth, requireCustomer);

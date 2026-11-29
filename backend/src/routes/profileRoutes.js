@@ -17,12 +17,12 @@ import {
   requestPasswordChange,
   changePassword,
   resendSecurityCode,
-} from "../controllers/profileSecurityController.js";
+} from "../controllers/profileController.js";
 const router = Router();
 router.use(noCache);
 router.use(requireAuth);
 router.get("/photo/:version", getPhoto);
-router.patch("/", profileSaveLimiter, profileUpload, updateProfile);
+router.patch("/", profileSaveLimiter, profileUpload.single("photo"), updateProfile);
 router.post(
   "/email",
   requirePasswordAccount,

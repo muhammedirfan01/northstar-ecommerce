@@ -1,4 +1,4 @@
-// HTTP adaptation stays here; services receive plain inputs.
+
 export function inputFrom(req) {
   return {
     body: req.body || {},

@@ -2,10 +2,6 @@ import { RestrictionCode } from "../constants/statuses.js";
 export { formatUser } from "../utils/user.js";
 import User from "../models/User.js";
 import { getLoginData, clearLoginCookie } from "../utils/jwt.js";
-
-// Return user details without sensitive information
-
-// Check whether the user is logged in
 export async function requireAuth(req, res, next) {
   const token = getLoginData(req);
   if (!token?.userId || !/^[a-f0-9]{24}$/i.test(token.userId)) {
@@ -33,7 +29,6 @@ export async function requireAuth(req, res, next) {
     });
   }
 
-  // Password changes and account restrictions increase this session counter.
   if ((token.authVersion ?? 0) !== (user.authVersion ?? 0)) {
     clearLoginCookie(res);
     return res.status(401).json({
@@ -44,8 +39,6 @@ export async function requireAuth(req, res, next) {
   req.user = user;
   next();
 }
-
-// Check whether the user is an admin
 export function requireAdmin(req, res, next) {
   if (req.user?.role !== "admin") {
     return res.status(403).json({
@@ -55,7 +48,6 @@ export function requireAdmin(req, res, next) {
   }
   next();
 }
-// Google manages the email and password for Google accounts.
 export function requirePasswordAccount(req, res, next) {
   if (req.user.googleId) {
     return res.status(403).json({
@@ -65,7 +57,6 @@ export function requirePasswordAccount(req, res, next) {
   }
   next();
 }
-
 export function requireCustomer(req, res, next) {
   if (req.user.role !== "customer") {
     return res

@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import User from "../src/models/User.js";
 import RegistrationOtp from "../src/models/RegistrationOtp.js";
 import mailer from "../src/config/mailer.js";
-import { register } from "../src/controllers/registrationController.js";
+import { register } from "../src/controllers/authController.js";
 import {
   verifyRegistration as verifyController,
   resendRegistrationOtp as resendController,
-} from "../src/controllers/registrationOtpController.js";
+} from "../src/controllers/authController.js";
 import { controllerData } from "./controllerTestHelpers.js";
 import { hashOtp } from "../src/utils/otp.js";
 import { validateProfileForm } from "../src/services/profileService.js";

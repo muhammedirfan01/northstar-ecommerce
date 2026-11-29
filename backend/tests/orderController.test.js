@@ -6,7 +6,7 @@ import ShoppingList from "../src/models/ShoppingList.js";
 import Product from "../src/models/Product.js";
 import Coupon from "../src/models/Coupon.js";
 import Campaign from "../src/models/Campaign.js";
-import { checkout, placeOrder } from "../src/controllers/orderController.js";
+import { checkout, placeOrder } from "../src/controllers/customerOrderController.js";
 import {
   inputFrom,
   inputWithUrl,

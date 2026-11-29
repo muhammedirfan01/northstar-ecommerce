@@ -1,16 +1,16 @@
-import * as operations from "../controllers/adminOperationsController.js";
+import * as operations from "../controllers/adminController.js";
 import { Router } from "express";
-import * as orders from "../controllers/adminOrderController.js";
-import * as inventory from "../controllers/inventoryController.js";
+import * as orders from "../controllers/adminController.js";
+import * as inventory from "../controllers/adminController.js";
 import {
   reviewReturn,
   updateReplacement,
   completeReturn,
   processRefund,
   getAdminReturnPhoto,
-} from "../controllers/returnController.js";
-import { getAdminInvoice } from "../controllers/invoiceController.js";
-import { reconcileAdminPayment } from "../controllers/orderController.js";
+} from "../controllers/customerOrderController.js";
+import { getAdminInvoice } from "../controllers/customerOrderController.js";
+import { reconcileAdminPayment } from "../controllers/customerOrderController.js";
 const router = Router();
 router.get("/orders/export", operations.exportOrders);
 router.get("/payments/export", operations.exportPayments);

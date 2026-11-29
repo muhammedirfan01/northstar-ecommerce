@@ -13,9 +13,7 @@ import Product from "../models/Product.js";
 import ShoppingList from "../models/ShoppingList.js";
 
 export default async function connectDB() {
-  await mongoose.connect(process.env.MONGODB_URI, {
-    dbName: "northstar",
-  });
+  await mongoose.connect(process.env.MONGODB_URI);
   await Promise.all([
     WalletTransaction.init(),
     SupportRequest.init(),

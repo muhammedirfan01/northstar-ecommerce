@@ -1,4 +1,4 @@
-import { listRequests, updateRequest } from "../controllers/adminRequestController.js";
+import { listRequests, updateRequest } from "../controllers/adminController.js";
 import adminBusinessRoutes from "./adminBusinessRoutes.js";
 import adminCouponRoutes from "./adminCouponRoutes.js";
 import adminOrderRoutes from "./adminOrderRoutes.js";

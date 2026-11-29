@@ -1,4 +1,4 @@
-import { getPostalLocation } from "../controllers/customerCareController.js";
+import { getPostalLocation } from "../controllers/shopperController.js";
 import noCache from "../middlewares/noCache.js";
 import { addressLimiter } from "../middlewares/rateLimiters.js";
 import { Router } from "express";
@@ -9,7 +9,7 @@ import {
   editAddress,
   deleteAddress,
   setDefaultAddress,
-} from "../controllers/addressController.js";
+} from "../controllers/profileController.js";
 const router = Router();
 router.use(noCache);
 router.use(requireAuth, requireCustomer);

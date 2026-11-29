@@ -2,6 +2,18 @@ export default function errorHandler(error, req, res, next) {
   if (res.headersSent) {
     return next(error);
   }
+  if (error.name === "MulterError") {
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? error.field === "photo"
+          ? "Choose a profile photo no larger than 2 MB."
+          : "Each image file must be 5 MB or smaller."
+        : "Could not process the uploaded image files.";
+    return res.status(400).json({ success: false, message });
+  }
+  if (error.message === "Only JPG, PNG and WebP images are allowed.") {
+    return res.status(400).json({ success: false, message: error.message });
+  }
   console.error(error.message);
   let status = error.status || 500;
   let message;

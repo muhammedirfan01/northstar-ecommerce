@@ -1,8 +1,5 @@
 // Look up Indian PIN codes and check the address location.
-
 import { createError } from "../utils/httpError.js";
-
-
 const INDIA_PIN_LOOKUP_URL = "https://api.postalpincode.in/pincode/";
 const cache = new Map();
 const aliases = {

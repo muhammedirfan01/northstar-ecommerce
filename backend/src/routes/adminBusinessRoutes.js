@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "../controllers/adminBusinessController.js";
+import * as controller from "../controllers/adminController.js";
 // The parent admin router provides authentication, authorization and no-cache.
 const router = Router();
 router.get("/offers/targets", controller.listTargets);

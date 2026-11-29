@@ -1,17 +1,14 @@
 import { validateFormFields } from "./formValidation.js";
 import { createValidationError } from "./validation.js";
 import { ORDER_STATUSES } from "../constants/orders.js";
-
 export function validateOrderId(params) {
   const id = params?.id || "";
 
   if (!/^[a-f0-9]{24}$/i.test(id)) {
     throw createValidationError("Invalid order ID.");
   }
-
   return id;
 }
-
 export function validateOrderFilters(query = {}) {
   validateFormFields(query, [
     "page",

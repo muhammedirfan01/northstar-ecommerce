@@ -5,11 +5,9 @@ export function getActiveUserFilter(userId, email, expectedLoginVersion = 0) {
     deletedAt: null,
     isEmailVerified: true,
   };
-
   if (email) {
     filter.email = email;
   }
-
   if (expectedLoginVersion > 0) {
     filter.authVersion = expectedLoginVersion;
   } else {
@@ -18,6 +16,5 @@ export function getActiveUserFilter(userId, email, expectedLoginVersion = 0) {
       { authVersion: { $exists: false } },
     ];
   }
-
   return filter;
 }

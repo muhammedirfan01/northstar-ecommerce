@@ -4,8 +4,6 @@ export async function hashPassword(password) {
     type: argon2.argon2id,
   });
 }
-
-// Check whether a submitted password matches the saved hash.
 export async function verifyPassword(savedPasswordHash, password) {
   return argon2.verify(savedPasswordHash, password);
 }

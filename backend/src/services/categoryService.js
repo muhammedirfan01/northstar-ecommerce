@@ -148,6 +148,7 @@ export async function listCategories(requestData) {
         },
       },
     };
+  
   }
   const total = await Category.countDocuments(filter);
   const totalPages = Math.max(1, Math.ceil(total / query.limit));
@@ -155,6 +156,7 @@ export async function listCategories(requestData) {
   const categories = await Category.find(filter)
     .populate("parent", "name isListed deletedAt")
     .sort({
+      isListed:1,
       createdAt: -1,
       _id: -1,
     })

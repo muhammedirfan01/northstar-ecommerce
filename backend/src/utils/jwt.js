@@ -13,18 +13,14 @@ export function createLoginToken(user) {
   if (loginVersion === undefined || loginVersion === null) {
     loginVersion = 0;
   }
-
-  // These are the account details recorded inside the login token.
   const tokenData = {
     userId: user.id,
     role: user.role,
     authVersion: loginVersion,
   };
   const tokenSettings = {
-    // JWT uses seconds; our configuration stores milliseconds.
     expiresIn: Math.floor(AUTH_LIFETIME_MS / 1000),
   };
-
   return jwt.sign(tokenData, getJwtSecret(), tokenSettings);
 }
 
@@ -49,11 +45,9 @@ export function getLoginData(req) {
   try {
     return jwt.verify(token, getJwtSecret());
   } catch {
-    // Expired, damaged or incorrectly signed tokens cannot log a user in.
     return null;
   }
 }
-
 export function clearLoginCookie(res) {
   res.clearCookie(AUTH_COOKIE_NAME, authCookieOptions());
 }

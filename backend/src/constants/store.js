@@ -1,4 +1,3 @@
-// Shared store details and checkout rates. Money amounts are in paise.
 export const STORE = Object.freeze({
   storeName: "NORTHSTAR",
   supportEmail: "",

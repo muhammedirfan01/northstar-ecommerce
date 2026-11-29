@@ -1,8 +1,6 @@
 // Send requests to Razorpay and check payment signatures.
-
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createError } from "../utils/httpError.js";
-
 export function isOnlinePaymentReady() {
   return Boolean(
     /^rzp_test_[a-zA-Z0-9]+$/.test(process.env.RAZORPAY_KEY_ID?.trim() || "") &&

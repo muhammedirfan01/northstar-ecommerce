@@ -2,7 +2,7 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { requireAuth, requireCustomer } from "../middlewares/auth.js";
 import noCache from "../middlewares/noCache.js";
-import { getContact,sendMessage,getWallet } from "../controllers/customerCareController.js";
+import { getContact,sendMessage,getWallet } from "../controllers/shopperController.js";
 const router = Router();
 router.use(noCache);
 router.get("/support", getContact);

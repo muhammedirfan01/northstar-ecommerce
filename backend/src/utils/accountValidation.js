@@ -15,10 +15,8 @@ export function validateEmail(value, field = "email", maxLength = 254) {
   if (email.length > maxLength) {
     throw createValidationError("Invalid " + field + ".", field);
   }
-
   return email;
 }
-
 export function validatePassword(value, field, minLength = 8) {
   if (
     typeof value !== "string" ||

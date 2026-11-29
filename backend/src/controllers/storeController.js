@@ -1,6 +1,7 @@
-import { inputFrom } from "./requestInput.js";
 import * as storeService from "../services/storeService.js";
+import { inputFrom } from "./requestInput.js";
 
+// From storeController.js
 export async function listCategories(req, res) {
   const result = await storeService.listCategories(inputFrom(req));
   return res.status(result.status).json(result.body);

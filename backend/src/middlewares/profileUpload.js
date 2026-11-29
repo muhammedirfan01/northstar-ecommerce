@@ -1,42 +1,15 @@
 import multer from "multer";
-
-const uploadProfile = multer({
+const profileUpload = multer({
   storage: multer.memoryStorage(),
-
   limits: {
     fileSize: 2 * 1024 * 1024,
+    files: 1,
   },
-
-  fileFilter(req, file, cb) {
-    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
-
-    if (
-      allowedTypes.includes(file.mimetype) &&
-      {
-        "image/jpeg": /\.jpe?g$/i,
-        "image/png": /\.png$/i,
-        "image/webp": /\.webp$/i,
-      }[file.mimetype].test(file.originalname)
-    ) {
-      return cb(null, true);
+  fileFilter: (_req, file, callback) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+      return callback(new Error("Only JPG, PNG and WebP images are allowed."));
     }
-
-    return cb(new Error("Only JPEG, WebP and PNG are acceptable."));
+    callback(null, true);
   },
-}).single("photo");
-
-export default function profileUpload(req, res, next) {
-  uploadProfile(req, res, (error) => {
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        message:
-          error.code === "LIMIT_FILE_SIZE"
-            ? "Choose a profile photo no larger than 2 MB."
-            : error.message,
-      });
-    }
-
-    next();
-  });
-}
+});
+export default profileUpload;

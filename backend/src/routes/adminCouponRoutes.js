@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "../controllers/adminCouponController.js";
+import * as controller from "../controllers/adminController.js";
 const router = Router();
 router.get("/coupons", controller.listCoupons);
 router.post("/coupons", controller.createCoupon);

@@ -11,24 +11,24 @@ import {
   recoveryVerifyLimiter,
 } from "../middlewares/rateLimiters.js";
 import { Router } from "express";
-import { register } from "../controllers/registrationController.js";
+import { register } from "../controllers/authController.js";
 import {
   verifyRegistration,
   resendRegistrationOtp,
-} from "../controllers/registrationOtpController.js";
+} from "../controllers/authController.js";
 import {
   requestRecovery,
   resendRecovery,
   verifyRecovery,
   resetPassword,
-} from "../controllers/passwordResetController.js";
+} from "../controllers/authController.js";
 import {
   startLogin,
   currentUser,
   logout,
-} from "../controllers/loginController.js";
+} from "../controllers/authController.js";
 import { requireAuth } from "../middlewares/auth.js";
-import { googleSignIn } from "../controllers/googleAuthController.js";
+import { googleSignIn } from "../controllers/authController.js";
 const router = Router();
 router.use(noCache);
 router.post(
