@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
-
 const campaignSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, maxlength: 100 },
-    description: { type: String, default: "", maxlength: 500 },
     scope: { type: String, enum: ["all", "product", "category"], required: true },
     targetId: { type: mongoose.Schema.Types.ObjectId, default: null },
     discountType: { type: String, enum: ["percentage", "fixed"], required: true },

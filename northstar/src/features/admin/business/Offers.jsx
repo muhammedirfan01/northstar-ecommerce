@@ -40,7 +40,6 @@ function OfferForm({ offer, close, saved }) {
     try {
       const body = {
         name: f.get("name"),
-        description: f.get("description"),
         scope,
         targetId: scope === "all" ? null : f.get("targetId"),
         discountType: type,
@@ -82,14 +81,6 @@ function OfferForm({ offer, close, saved }) {
                 required
                 maxLength={100}
                 defaultValue={offer?.name || ""}
-              />
-            </label>
-            <label className="catalog-wide">
-              Description
-              <textarea
-                name="description"
-                maxLength={500}
-                defaultValue={offer?.description || ""}
               />
             </label>
             <label>
@@ -357,9 +348,6 @@ export default function Offers() {
                 <tr key={o.id}>
                   <td>
                     <strong>{o.name}</strong>
-                    <small className="business-block catalog-muted">
-                      {o.description}
-                    </small>
                   </td>
                   <td>
                     {o.scope === "all"

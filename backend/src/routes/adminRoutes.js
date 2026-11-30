@@ -11,7 +11,6 @@ import {
   getCustomers,
   setCustomerStatus,
   getCustomer,
-  getCustomerPhoto,
   deleteCustomer,
   restoreCustomer,
 } from "../controllers/adminController.js";
@@ -23,7 +22,6 @@ router.get("/customer-requests", listRequests);
 router.patch("/customer-requests/:id", updateRequest);
 router.get("/customers", getCustomers);
 router.get("/customers/:id", getCustomer);
-router.get("/customers/:id/photo", getCustomerPhoto);
 router.delete("/customers/:id", deleteCustomer);
 router.post("/customers/:id/restore", restoreCustomer);
 router.patch("/customers/:id/status", setCustomerStatus);

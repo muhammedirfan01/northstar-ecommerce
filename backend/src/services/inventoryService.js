@@ -1,5 +1,4 @@
 // Show inventory and update or restore product stock.
-
 import Category from "../models/Category.js";
 import Product from "../models/Product.js";
 import { validateOrderId, validateOrderFilters } from "../utils/orderValidation.js";
@@ -116,7 +115,6 @@ export async function updateStock(requestData, session = null) {
     );
   return { status: 200, body: { success: true, message: "Stock updated." } };
 }
-
 // Catalog availability uses the sum of listed variants as the product stock.
 export const variantStockTotal = {
   $sum: {

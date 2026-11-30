@@ -29,7 +29,6 @@ async function formatOffer(offer) {
   const {
     _id,
     name,
-    description,
     scope,
     targetId,
     discountType,
@@ -49,7 +48,6 @@ async function formatOffer(offer) {
   return {
     id: String(_id),
     name,
-    description,
     scope,
     targetId: targetId ? String(targetId) : null,
     targetName: target && !target.deletedAt ? target.name : "",
@@ -225,7 +223,6 @@ function validateOfferBoolean(value, name) {
 export function validateOfferForm(body, editing = false) {
   validateFormFields(body, [
     "name",
-    "description",
     "scope",
     "targetId",
     "discountType",
@@ -258,7 +255,6 @@ export function validateOfferForm(body, editing = false) {
     );
   return {
     name: validateOfferText(body.name, "campaign name", 100, true),
-    description: validateOfferText(body.description, "description", 500),
     scope: body.scope,
     targetId: body.scope === "all" ? null : body.targetId,
     discountType: body.discountType,

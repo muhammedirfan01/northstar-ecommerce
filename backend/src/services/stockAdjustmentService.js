@@ -91,7 +91,6 @@ export async function adjustStock(requestData) {
             requestId,
             version,
             quantity,
-            before: option.stock,
             after,
           },
         ],

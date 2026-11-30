@@ -13,20 +13,6 @@ import * as variantService from "../services/variantService.js";
 import * as productService from "../services/productService.js";
 import { inputFrom, inputWithUrl } from "./requestInput.js";
 
-// From adminController.js
-export async function getCustomerPhoto(req, res) {
-  const photo = await adminService.getCustomerPhoto(inputFrom(req));
-  if (!photo)
-    return res.status(404).json({
-      success: false,
-      message: "Photo not found.",
-    });
-  res.set({
-    "Content-Type": "image/jpeg",
-    "X-Content-Type-Options": "nosniff",
-  });
-  return res.send(photo);
-}
 export async function getCustomers(req, res) {
   const result = await adminService.getCustomers(inputWithUrl(req));
   return res.status(result.status).json(result.body);

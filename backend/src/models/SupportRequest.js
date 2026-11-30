@@ -5,7 +5,6 @@ const supportRequestSchema = new mongoose.Schema(
     reference: { type: String, required: true, unique: true },
     legacyReference: String,
     requestId: { type: String, required: true, unique: true },
-    fingerprint: { type: String, required: true },
     name: { type: String, required: true, maxlength: 80 },
     email: { type: String, required: true, maxlength: 254 },
     subject: { type: String, required: true, maxlength: 120 },

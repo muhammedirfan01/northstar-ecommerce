@@ -247,7 +247,7 @@ export async function verifyEmailChange(requestData) {
       success: true,
       message: "Email updated.",
       data: {
-        user: formatUser(user, requestData.apiBaseUrl),
+        user: formatUser(user),
         verified: true,
       },
     },
@@ -304,7 +304,7 @@ export async function changePassword(requestData) {
       success: true,
       message: "Password updated.",
       data: {
-        user: formatUser(user, requestData.apiBaseUrl),
+        user: formatUser(user),
         verified: true,
       },
     },

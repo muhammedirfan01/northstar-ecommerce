@@ -53,7 +53,7 @@ test("shorter routes still protect account, admin, cart and address endpoints", 
   await new Promise(resolve => server.once("listening", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    for (const route of ["/api/profile/photo/version", "/api/admin/customers", "/api/cart", "/api/addresses"]) {
+    for (const route of ["/api/admin/customers", "/api/cart", "/api/addresses"]) {
       const response = await fetch(base + route);
       assert.equal(response.status, 401, route);
     }

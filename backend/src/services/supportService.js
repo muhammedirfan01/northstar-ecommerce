@@ -1,7 +1,6 @@
 // Show store contact details and save customer messages.
 
 import { STORE } from "../constants/store.js";
-import { createHash } from "node:crypto";
 import { prepareRequestCounter, nextRequestReference } from "./requestNumberService.js";
 import SupportRequest from "../models/SupportRequest.js";
 import { validateFormFields, validateText } from "../utils/formValidation.js";
@@ -37,9 +36,6 @@ export async function sendMessage(requestData) {
     )
   )
     throw createError("Invalid request reference.", 400);
-  const requestHash = createHash("sha256")
-    .update(JSON.stringify([name, email, subject, message]))
-    .digest("hex");
   let ticket = await SupportRequest.findOne({ requestId });
   let status = 200;
   if (!ticket) {
@@ -47,7 +43,6 @@ export async function sendMessage(requestData) {
     try {
       ticket = await SupportRequest.create({
         requestId,
-        fingerprint: requestHash,
         name,
         email,
         subject,
@@ -61,11 +56,6 @@ export async function sendMessage(requestData) {
       if (!ticket) throw error;
     }
   }
-  if (ticket.fingerprint !== requestHash)
-    throw createError(
-      "This request reference was already used. Start a new message.",
-      409,
-    );
   return {
     status,
     body: { success: true, data: { reference: ticket.reference } },

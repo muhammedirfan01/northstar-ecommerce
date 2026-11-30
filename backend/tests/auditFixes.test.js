@@ -10,8 +10,6 @@ import Campaign from "../src/models/Campaign.js";
 import { saveProduct } from "../src/services/productService.js";
 import { saveVariant, deleteVariant } from "../src/services/variantService.js";
 import { listProducts } from "../src/services/storeService.js";
-import { getProfilePhoto } from "../src/services/profileService.js";
-import { getCustomerPhoto } from "../src/services/adminService.js";
 import { getJwtSecret } from "../src/config/jwt.js";
 afterEach(() => mock.restoreAll());
 const id = '111111111111111111111111', categoryId = '222222222222222222222222';
@@ -95,17 +93,6 @@ test('price filters and sorting use the available variant price without campaign
     assert.deepEqual(result.body.data.products.map(p => p.id), [expected[1]]);
     assert.equal(result.body.data.pagination.total, 2);
   }
-});
-test('legacy photo bytes are readable only through explicitly selected photo fields', async () => {
-  const version = '11111111-1111-4111-8111-111111111111';
-  const photoPath = '/profile/photo/' + version, bytes = Buffer.from('old JPEG bytes');
-  const legacy = User.hydrate({ _id: id, name: 'Test user', email: 'test@example.test', profileImage: photoPath, profilePhoto: bytes });
-  assert.equal(User.schema.path('profilePhoto').options.select, false);
-  mock.method(User, 'findById', () => ({ select: async fields => { assert.equal(fields, '+profilePhoto'); return legacy; } }));
-  mock.method(User, 'findOne', () => ({ select: async () => legacy }));
-  assert.deepEqual(Buffer.from(await getProfilePhoto({ user: { id, profileImage: photoPath }, params: { version } })), bytes);
-  assert.deepEqual(Buffer.from(await getCustomerPhoto({ params: { id }, query: { version } })), bytes);
-  assert.equal(await getProfilePhoto({ user: { id, profileImage: photoPath }, params: { version: 'wrong-version' } }), null);
 });
 test('JWT configuration rejects missing, short and whitespace-only secrets', () => {
   const original = process.env.JWT_SECRET;

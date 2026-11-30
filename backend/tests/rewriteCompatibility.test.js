@@ -22,8 +22,6 @@ import {
 import ProfileVerification from "../src/models/ProfileVerification.js";
 import { startLogin } from "../src/controllers/authController.js";
 import { changePassword } from "../src/controllers/profileController.js";
-import { getPhoto } from "../src/controllers/profileController.js";
-import { getCustomerPhoto } from "../src/controllers/adminController.js";
 import {
   addAddress,
   deleteAddress,
@@ -306,67 +304,6 @@ test("verified password change refreshes the cookie using the new session counte
     cookies: { [AUTH_COOKIE_NAME]: res.cookies[0].value },
   });
   assert.equal(token.authVersion, 3);
-});
-
-test("profile photo service preserves bytes and privacy headers", async () => {
-  const photo = Buffer.from("test-photo-bytes");
-  mock.method(User, "findById", () =>
-    select({
-      profileImage: "/profile/photo/12345678-1234-4234-8234-123456789abc",
-      profilePhoto: photo,
-    }),
-  );
-  const res = response();
-  await getPhoto(
-    {
-      user: {
-        ...account,
-        profileImage: "/profile/photo/12345678-1234-4234-8234-123456789abc",
-      },
-      params: { version: "12345678-1234-4234-8234-123456789abc" },
-    },
-    res,
-  );
-  assert.deepEqual(res.body, photo);
-  assert.equal(res.headers.type, "jpeg");
-  assert.equal(res.headers["Cache-Control"], "private, no-store");
-  assert.equal(res.headers["X-Content-Type-Options"], "nosniff");
-});
-
-test("an outdated profile photo URL is rejected before reading stored bytes", async () => {
-  const lookup = mock.method(User, "findById", () => {
-    throw new Error("Should not query");
-  });
-  const res = response();
-  await getPhoto(
-    {
-      user: { ...account, profileImage: "/profile/photo/new" },
-      params: { version: "old" },
-    },
-    res,
-  );
-  assert.equal(res.statusCode, 404);
-  assert.equal(lookup.mock.calls.length, 0);
-});
-
-test("admin customer photos preserve their version check and response type", async () => {
-  const photo = Buffer.from("customer-photo");
-  mock.method(User, "findOne", () =>
-    select({
-      profileImage: "/profile/photo/12345678-1234-4234-8234-123456789abc",
-      profilePhoto: photo,
-    }),
-  );
-  const res = response();
-  await getCustomerPhoto(
-    {
-      params: { id },
-      query: { version: "12345678-1234-4234-8234-123456789abc" },
-    },
-    res,
-  );
-  assert.deepEqual(res.body, photo);
-  assert.equal(res.headers["Content-Type"], "image/jpeg");
 });
 
 test("address version conflicts reject without writing to the database", async () => {

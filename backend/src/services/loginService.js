@@ -56,7 +56,7 @@ export async function startLogin(requestData) {
     body: {
       success: true,
       data: {
-        user: formatUser(user, requestData.apiBaseUrl),
+        user: formatUser(user),
       },
     },
     authUser: user,

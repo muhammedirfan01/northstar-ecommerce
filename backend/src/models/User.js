@@ -11,7 +11,6 @@ const userSchema = new mongoose.Schema({
   deletedAt: { type: Date, default: null },
   isEmailVerified: { type: Boolean, default: false },
   profileImage: { type: String, default: "" },
-  profilePhoto: { type: Buffer, select: false },
   profileImagePublicId: { type: String, default: "", select: false },
   phone: { type: String, default: "", trim: true },
   walletBalancePaise: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger, select: false },

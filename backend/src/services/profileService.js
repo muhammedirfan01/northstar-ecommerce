@@ -63,23 +63,11 @@ export async function updateProfile(requestData) {
       success: true,
       message: "Profile updated.",
       data: {
-        user: formatUser(responseData, requestData.apiBaseUrl),
+        user: formatUser(responseData),
       },
     },
   };
 }
-export async function getProfilePhoto(requestData) {
-  const photoPath = `/profile/photo/${requestData.params.version}`;
-  if (requestData.user.profileImage !== photoPath) {
-    return null;
-  }
-  const user = await User.findById(requestData.user.id).select("+profilePhoto");
-  if (!user?.profilePhoto || user.profileImage !== photoPath) {
-    return null;
-  }
-  return user.profilePhoto;
-}
-
 export function validateProfileForm(formData) {
   validateFormFields(formData, ["name", "phone"]);
   const invalidName = getNameError(formData.name);

@@ -262,19 +262,6 @@ test(
         const descending = await call(s.customer, "/products?sort=price-desc&limit=1&page=2");
         assert.deepEqual(descending.body.data.products.map(p => p.id), [String(other)]);
       });
-      await t.test("legacy profile photos remain protected and load through customer and admin photo routes", async () => {
-        const s = await seed(), version = randomUUID(), bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } }).jpeg().toBuffer();
-        await User.collection.updateOne({ _id: s.userId }, { $set: { profileImage: `/profile/photo/${version}`, profilePhoto: bytes } });
-        assert.equal((await User.findById(s.userId)).profilePhoto, undefined);
-        for (const [user, path] of [[s.customer, `/profile/photo/${version}`], [s.admin, `/admin/customers/${s.userId}/photo?version=${version}`]]) {
-          const response = await fetch(origin + path, { headers: { Cookie: `${AUTH_COOKIE_NAME}=${createLoginToken(user)}` } });
-          assert.equal(response.status, 200);
-          assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
-        }
-        assert.equal((await fetch(origin + `/profile/photo/${version}`)).status, 401);
-        assert.equal((await call(s.customer, `/admin/customers/${s.userId}/photo?version=${version}`)).status, 403);
-      });
-
       await t.test("delivered replacements allow new numbered requests and preserve earlier request history",async()=>{
         const s=await seed(20),placed=await call(s.customer,"/orders","POST",s.body),id=placed.body.data.order.id;
         await Order.updateOne({_id:id},{$set:{orderStatus:"delivered",paymentStatus:"paid"}});
@@ -891,7 +878,6 @@ test(
             records.push({
               reference: "SUP-FIXTURE-" + index,
               requestId: randomUUID(),
-              fingerprint: "fixture",
               name: "Customer " + index,
               email: "customer" + index + "@example.test",
               subject: "Question " + index,
@@ -1131,7 +1117,7 @@ test(
         assert.ok(references.every(reference=>/^REQ-1000[2-9]$/.test(reference)));
         assert.equal((await send(firstId)).status,200);
         assert.equal(await SupportRequest.countDocuments(),9);
-        await SupportRequest.collection.insertOne({reference:"SUP-ORIGINAL-REFERENCE",requestId:randomUUID(),fingerprint:"fixture",name:"Legacy Customer",email:"old@example.test",subject:"Previous enquiry",message:"A previously submitted support message.",status:"closed",createdAt:new Date(2025,0,1),__v:0});
+        await SupportRequest.collection.insertOne({reference:"SUP-ORIGINAL-REFERENCE",requestId:randomUUID(),name:"Legacy Customer",email:"old@example.test",subject:"Previous enquiry",message:"A previously submitted support message.",status:"closed",createdAt:new Date(2025,0,1),__v:0});
         await backfillRequestReferences();
         const legacy=await SupportRequest.findOne({legacyReference:"SUP-ORIGINAL-REFERENCE"});
         assert.equal(legacy.reference,"REQ-10010");
@@ -1196,7 +1182,10 @@ test(
           assert.equal((await post()).status, 200);
           assert.equal(await SupportRequest.countDocuments(), 1);
           body.message = "Different message with the same reference.";
-          assert.equal((await post()).status, 409);
+          const retry = await post();
+          assert.equal(retry.status, 200);
+          assert.equal((await retry.json()).data.reference, firstData.data.reference);
+          assert.equal(await SupportRequest.countDocuments(), 1);
           const contact = await (await fetch(origin + "/support")).json();
           assert.deepEqual(Object.keys(contact.data).sort(), [
             "address",
@@ -2031,7 +2020,6 @@ test(
           });
           assert.equal(log.adminId, undefined);
           assert.equal(log.reason, undefined);
-          assert.equal(log.before, 10);
           assert.equal(log.after, 13);
           assert.ok(log.createdAt);
           const order = await call(s.customer, "/orders", "POST", s.body);

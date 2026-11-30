@@ -18,12 +18,12 @@ const user = {
   role: "customer",
   isEmailVerified: true,
   authVersion: 0,
-  profileImage: "/profile/photo/photo-version",
+  profileImage: "https://res.cloudinary.com/example/image/upload/avatar.png",
   addresses: [],
 };
 afterEach(() => mock.restoreAll());
 
-test("current-user response provides a complete photo URL without changing stored data", async () => {
+test("current-user response returns the Cloudinary URL unchanged", async () => {
   process.env.JWT_SECRET = "photo-url-test-only-secret-at-least-32-characters";
   mock.method(User, "findById", () => ({ select: async () => user }));
   const server = createApp().listen(0, "127.0.0.1");
@@ -34,11 +34,7 @@ test("current-user response provides a complete photo URL without changing store
       headers: { Cookie: `${AUTH_COOKIE_NAME}=${createLoginToken(user)}` },
     });
     assert.equal(response.status, 200);
-    assert.equal(
-      (await response.json()).data.user.profileImage,
-      origin + "/api/profile/photo/photo-version",
-    );
-    assert.equal(user.profileImage, "/profile/photo/photo-version");
+    assert.equal((await response.json()).data.user.profileImage, user.profileImage);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -47,15 +43,12 @@ test("current-user response provides a complete photo URL without changing store
 test("existing Cloudinary profile URLs are returned unchanged", () => {
   const source = "https://res.cloudinary.com/example/image/upload/avatar.png";
   assert.equal(
-    formatUser(
-      { ...user, profileImage: source },
-      "https://api.example.test/api",
-    ).profileImage,
+    formatUser({ ...user, profileImage: source }).profileImage,
     source,
   );
 });
 
-test("admin customer responses provide a complete customer-photo URL", async () => {
+test("admin customer responses return the Cloudinary URL unchanged", async () => {
   mock.method(User, "findOne", () => ({ select: async () => user }));
   let body;
   await getCustomer(
@@ -74,16 +67,11 @@ test("admin customer responses provide a complete customer-photo URL", async () 
       },
     },
   );
-  assert.equal(
-    body.data.customer.profileImage,
-    `https://api.example.test/api/admin/customers/${id}/photo?version=photo-version`,
-  );
+  assert.equal(body.data.customer.profileImage, user.profileImage);
 });
 
-test("public user photo URLs support API origins without mutating records", () => {
+test("profile images are returned directly without API URL rewriting", () => {
   assert.equal(formatUser(user).profileImage, user.profileImage);
-  assert.equal(formatUser(user, "https://api.example.test/api").profileImage,
-    "https://api.example.test/api/profile/photo/photo-version");
-  assert.equal(formatUser({ ...user, profileImage: "" }, "https://api.example.test/api").profileImage, "");
-  assert.equal(user.profileImage, "/profile/photo/photo-version");
+  assert.equal(formatUser({ ...user, profileImage: "" }).profileImage, "");
+  assert.equal(user.profileImage, "https://res.cloudinary.com/example/image/upload/avatar.png");
 });

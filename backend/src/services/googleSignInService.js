@@ -71,7 +71,7 @@ export async function googleSignIn(requestData) {
         success: true,
         message: "Google login successful.",
         data: {
-          user: formatUser(user, requestData.apiBaseUrl),
+          user: formatUser(user),
         },
       },
       authUser: user,

@@ -7,10 +7,7 @@ import {
 import { Router } from "express";
 import { requireAuth, requirePasswordAccount } from "../middlewares/auth.js";
 import profileUpload from "../middlewares/profileUpload.js";
-import {
-  updateProfile,
-  getPhoto,
-} from "../controllers/profileController.js";
+import { updateProfile } from "../controllers/profileController.js";
 import {
   requestEmailChange,
   verifyEmailChange,
@@ -21,7 +18,6 @@ import {
 const router = Router();
 router.use(noCache);
 router.use(requireAuth);
-router.get("/photo/:version", getPhoto);
 router.patch("/", profileSaveLimiter, profileUpload.single("photo"), updateProfile);
 router.post(
   "/email",

@@ -56,7 +56,6 @@ test("profile upload saves the Cloudinary URL and cleans up the previous owned p
   });
   const result = await updateProfile(await input());
   assert.equal(result.body.data.user.profileImage, url);
-  assert.equal(changes.profilePhoto, undefined);
   assert.match(changes.profileImagePublicId, /^northstar\/profiles\//);
   assert.equal(result.body.data.user.profileImagePublicId, undefined);
   assert.equal(cloud.destroy.mock.calls[0].arguments[0], user.profileImagePublicId);

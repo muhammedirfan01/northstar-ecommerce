@@ -45,13 +45,12 @@ function setup(stock = 2) {
 }
 
 for (const [quantity, after] of [[3, 5], [-1, 1]]) {
-  test(`signed adjustment ${quantity} preserves before/after history`, async () => {
+  test(`signed adjustment ${quantity} preserves the final stock`, async () => {
     const s = setup();
     s.input.body.quantity = quantity;
     const result = await adjustStock(s.input);
     assert.equal(result.status, 201);
     assert.equal(s.state.stock, after);
-    assert.equal(s.state.record.before, 2);
     assert.equal(s.state.record.after, after);
     assert.equal(s.create.mock.calls[0].arguments[0][0].adminId, undefined);
     assert.equal(s.state.record.quantity, quantity);

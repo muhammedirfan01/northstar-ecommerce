@@ -50,12 +50,7 @@ export function currentUser(req, res) {
   return res.json({
     success: true,
     data: {
-      user: formatUser(
-        req.user,
-        req.headers?.host
-          ? `${req.protocol || "http"}://${req.headers.host}/api`
-          : "",
-      ),
+      user: formatUser(req.user),
     },
   });
 }

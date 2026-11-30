@@ -12,18 +12,13 @@ import { validateFormFields, validateQueryNumber, validateText, validateChoice, 
 // The controller passes request data here and sends the result back to the browser.
 
 // Convert MongoDB user into frontend-friendly data
-function formatCustomer(user, apiBaseUrl) {
-  let profileImage = user.profileImage?.startsWith("/profile/photo/")
-    ? `/admin/customers/${user._id}/photo?version=${user.profileImage.split("/").pop()}`
-    : user.profileImage || "";
-  if (apiBaseUrl && profileImage.startsWith("/admin/customers/"))
-    profileImage = apiBaseUrl + profileImage;
+function formatCustomer(user) {
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
     phone: user.phone || "",
-    profileImage: profileImage,
+    profileImage: user.profileImage || "",
     isEmailVerified: user.isEmailVerified,
     isBlocked: user.isBlocked,
     createdAt: user.createdAt,
@@ -78,7 +73,7 @@ export async function getCustomers(requestData) {
     .limit(limit)
     .lean();
   const customerList = customers.map((customer) =>
-    formatCustomer(customer, requestData.apiBaseUrl),
+    formatCustomer(customer),
   );
   const totalCustomers = await User.countDocuments({
     role: "customer",
@@ -161,7 +156,7 @@ export async function setCustomerStatus(requestData) {
       success: true,
       message: isBlocked ? "Customer blocked." : "Customer unblocked.",
       data: {
-        customer: formatCustomer(customer, requestData.apiBaseUrl),
+        customer: formatCustomer(customer),
       },
     },
   };
@@ -204,7 +199,7 @@ export async function getCustomer(requestData) {
       success: true,
       data: {
         customer: {
-          ...formatCustomer(customer, requestData.apiBaseUrl),
+          ...formatCustomer(customer),
           addresses,
           walletBalancePaise: customer.walletBalancePaise ?? 0,
           currency: "INR",
@@ -252,7 +247,7 @@ export async function deleteCustomer(requestData) {
       success: true,
       message: "Customer deleted.",
       data: {
-        customer: formatCustomer(customer, requestData.apiBaseUrl),
+        customer: formatCustomer(customer),
       },
     },
   };
@@ -296,7 +291,7 @@ export async function restoreCustomer(requestData) {
       success: true,
       message: "Customer restored.",
       data: {
-        customer: formatCustomer(customer, requestData.apiBaseUrl),
+        customer: formatCustomer(customer),
       },
     },
   };
@@ -336,23 +331,6 @@ export async function getDashboard(requestData) {
     },
   };
 }
-export async function getCustomerPhoto(requestData) {
-  validateCustomerId(requestData.params);
-  validateCustomerPhotoFilters(requestData.query);
-  const customer = await User.findOne({
-    _id: requestData.params.id,
-    role: "customer",
-    deletedAt: null,
-  }).select("profileImage +profilePhoto");
-  if (
-    !customer?.profilePhoto ||
-    customer.profileImage !== `/profile/photo/${requestData.query.version}`
-  ) {
-    return null;
-  }
-  return customer.profilePhoto;
-}
-
 export function validateCustomerFilters(searchOptions) {
   validateFormFields(searchOptions, ["page", "limit", "search", "status"]);
   const query = {
@@ -386,17 +364,3 @@ export function validateCustomerId(params) {
   }
 }
 
-export function validateCustomerPhotoFilters(query) {
-  const uuid =
-    /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
-  if (
-    !query ||
-    Object.keys(query).length !== 1 ||
-    typeof query.version !== "string" ||
-    !uuid.test(query.version)
-  ) {
-    const error = createValidationError("Invalid photo version.");
-    error.code = "VALIDATION_ERROR";
-    throw error;
-  }
-}

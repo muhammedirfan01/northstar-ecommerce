@@ -9,7 +9,6 @@ import { validateReportFilters } from "../src/services/salesReportService.js";
 test("campaigns validate dates, targets and whole paise/percent values", () => {
   const form = {
     name: "Test campaign",
-    description: "",
     scope: "all",
     targetId: null,
     discountType: "percentage",
