@@ -18,7 +18,7 @@
     "lucide-react": "^1.59.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router": "^8.4.0"
+    "react-router": "^8.5.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -34,10 +34,10 @@
   },
   "overrides": {
     "@eslint/config-array": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "eslint": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     }
   }
 }
