@@ -75,6 +75,24 @@
   padding: 5px 12px;
   color: #34302d;
 }
+.sr-date-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0 0;
+}
+.sr-date-filters label, .sr-rank {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.sr-date-filters :is(input, select), .sr-rank select {
+  padding: 8px;
+  border: 1px solid #d7d3ce;
+  border-radius: 6px;
+  background: white;
+}
 .sr-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

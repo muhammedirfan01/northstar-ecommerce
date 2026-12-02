@@ -18,7 +18,8 @@ export default function Checkout({ updateCart, user }) {
   const [editing, setEditing] = useState(null),
     [showForm, setShowForm] = useState(false);
   const [couponCode, setCouponCode] = useState(""),
-    [appliedCoupon, setAppliedCoupon] = useState("");
+    [appliedCoupon, setAppliedCoupon] = useState(""),
+    [couponError, setCouponError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cod"),
     [quote, setQuote] = useState(null);
   const [busy, setBusy] = useState(false),
@@ -51,21 +52,37 @@ export default function Checkout({ updateCart, user }) {
   useEffect(() => {
     if (!addressId) return;
     const controller = new AbortController();
-    API.post(
+    const preview = (code) => API.post(
       "/orders/preview",
-      { addressId, couponCode: appliedCoupon, ...(buyNow ? { buyNow } : {}) },
+      { addressId, couponCode: code, includeCoupons: true, ...(buyNow ? { buyNow } : {}) },
       { signal: controller.signal },
-    )
-      .then(({ data }) => {
+    );
+    async function reviewOrder() {
+      try {
+        return { response: await preview(appliedCoupon), code: appliedCoupon, couponMessage: "" };
+      } catch (e) {
+        if (controller.signal.aborted || !appliedCoupon ||
+            e.response?.data?.code !== "COUPON_UNAVAILABLE") throw e;
+        return {
+          response: await preview(""),
+          code: "",
+          couponMessage: e.response.data.message,
+        };
+      }
+    }
+    reviewOrder()
+      .then(({ response: { data }, code, couponMessage }) => {
         if (!controller.signal.aborted) {
           setQuote({
             ...data.data,
             addressId,
-            couponCode: appliedCoupon,
+            requestedCoupon: appliedCoupon,
+            couponCode: code,
             revision,
             buyNow,
           });
           setError("");
+          setCouponError(couponMessage);
           requestId.current = crypto.randomUUID();
         }
       })
@@ -80,12 +97,13 @@ export default function Checkout({ updateCart, user }) {
       });
     return () => controller.abort();
   }, [addressId, appliedCoupon, revision, buyNow]);
-  function review(e) {
-    e.preventDefault();
+  function applyCoupon(code) {
     setPaymentError("");
+    setCouponError("");
     setReviewing(true);
     setQuote(null);
-    setAppliedCoupon(couponCode.trim());
+    setCouponCode(code);
+    setAppliedCoupon(code);
     setRevision((n) => n + 1);
   }
   async function saveAddress(values) {
@@ -140,7 +158,7 @@ export default function Checkout({ updateCart, user }) {
   }
   const currentQuote =
     quote?.addressId === addressId &&
-    quote?.couponCode === appliedCoupon &&
+    quote?.requestedCoupon === appliedCoupon &&
     quote?.revision === revision && quote?.buyNow === buyNow
       ? quote
       : null;
@@ -151,7 +169,7 @@ export default function Checkout({ updateCart, user }) {
         ) || ""
       : paymentMethod;
   async function place() {
-    if (busy || !currentQuote || !selectedPayment || showForm || reviewing)
+    if (busy || !currentQuote || !selectedPayment || showForm || reviewing || couponError)
       return;
     setBusy(true);
     setPaymentError("");
@@ -167,7 +185,7 @@ export default function Checkout({ updateCart, user }) {
         {
           addressId,
           ...(buyNow ? { buyNow } : {}),
-          couponCode: appliedCoupon,
+          couponCode: currentQuote.couponCode,
           paymentMethod: selectedPayment,
           expectedTotalPaise: currentQuote.totalAmount,
           requestId: requestId.current,
@@ -189,8 +207,9 @@ export default function Checkout({ updateCart, user }) {
       }
       navigate(`/orders/${order.id}/payment/success`);
     } catch (e) {
-      setPaymentError(e.response?.data?.message || e.message);
-      if (e.response?.status === 409) {
+      const couponUnavailable = e.response?.data?.data?.code === "COUPON_UNAVAILABLE";
+      if (!couponUnavailable) setPaymentError(e.response?.data?.message || e.message);
+      if (e.response?.status === 409 || couponUnavailable) {
         setQuote(null);
         setRevision((n) => n + 1);
       }
@@ -373,7 +392,7 @@ export default function Checkout({ updateCart, user }) {
             </span>
             <span>INR</span>
           </div>
-          <form onSubmit={review}>
+          <form onSubmit={(event) => { event.preventDefault(); applyCoupon(couponCode.trim()); }}>
             <label className="purchase-field">
               <span>Voucher</span>
               <div className="purchase-coupon">
@@ -387,27 +406,48 @@ export default function Checkout({ updateCart, user }) {
                 />
                 <button
                   className="purchase-primary"
-                  disabled={busy || reviewing}
+                  disabled={busy || reviewing || !addressId || !couponCode.trim()}
                 >
                   Apply
                 </button>
               </div>
             </label>
           </form>
-          {appliedCoupon && currentQuote && (
+          {couponError && currentQuote && <>
+            <p className="purchase-alert" role="alert">{couponError}</p>
+            <button type="button" className="purchase-text" disabled={busy || reviewing} onClick={() => applyCoupon("")}>
+              Continue without coupon
+            </button>
+          </>}
+          {currentQuote?.couponCode && (
             <p className="purchase-green">
-              Coupon: {appliedCoupon}{" "}
-              <button
-                className="purchase-text"
-                disabled={busy}
-                onClick={() => {
-                  setCouponCode("");
-                  setAppliedCoupon("");
-                }}
-              >
+              {currentQuote.couponCode} applied · {money(currentQuote.couponDiscount)} saved{" "}
+              <button type="button" className="purchase-text" disabled={busy} onClick={() => applyCoupon("")}>
                 Remove
               </button>
             </p>
+          )}
+          {currentQuote?.availableCoupons && (
+            <section className="checkout-coupons" aria-labelledby="checkout-coupons-heading">
+              <h2 id="checkout-coupons-heading">Available coupons</h2>
+              {currentQuote.availableCoupons.length === 0 ? (
+                <p>No coupons are available for these items.</p>
+              ) : (
+                <ul>
+                  {currentQuote.availableCoupons.map((coupon) => (
+                    <li key={coupon.code} className="purchase-option">
+                      <div><strong>{coupon.code}</strong><br /><small>Save {money(coupon.discountPaise)}</small></div>
+                      <button type="button" className="purchase-text"
+                        disabled={busy || reviewing || currentQuote.couponCode === coupon.code}
+                        onClick={() => applyCoupon(coupon.code)}
+                        aria-label={currentQuote.couponCode === coupon.code ? coupon.code + " applied" : "Apply " + coupon.code}>
+                        {currentQuote.couponCode === coupon.code ? "Applied" : "Apply"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
 
           {paymentError && (
@@ -436,7 +476,7 @@ export default function Checkout({ updateCart, user }) {
                 <ProductRow key={i} item={item} />
               ))}
               <PriceSummary order={currentQuote} />
-              <button
+              {!couponError && <button
                 type="button"
                 className="purchase-primary purchase-wide"
                 disabled={busy || reviewing || showForm || !selectedPayment}
@@ -452,7 +492,7 @@ export default function Checkout({ updateCart, user }) {
                     : selectedPayment === "wallet"
                       ? `Pay with wallet · ${money(currentQuote.totalAmount)}`
                       : `Complete order & pay ${money(currentQuote.totalAmount)}`}
-              </button>
+              </button>}
               <p>
                 <small>
                   Prices and availability are checked again when you place your

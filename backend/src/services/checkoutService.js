@@ -9,10 +9,12 @@ import Order from "../models/Order.js";
 import User from "../models/User.js";
 import Product from "../models/Product.js";
 import Coupon from "../models/Coupon.js";
+import { listCheckoutCoupons, redeemableCouponFilter } from "./couponService.js";
 import ShoppingList from "../models/ShoppingList.js";
 import { createError } from "../utils/httpError.js";
 import { calculateOrder } from "./orderService.js";
 import { formatOrder } from "./customerOrderService.js";
+import { allocateOrderItemPrices } from "./orderItems.js";
 import { isOnlinePaymentReady } from "./razorpayService.js";
 import { updateProductStockTotal } from "./inventoryService.js";
 import { validateCartItem } from "../utils/shoppingValidation.js";
@@ -72,6 +74,9 @@ export async function previewOrder(requestData) {
       success: true,
       data: {
         ...quote,
+        ...(requestData.body.includeCoupons
+          ? { availableCoupons: await listCheckoutCoupons(quote.subtotal - quote.offerDiscount) }
+          : {}),
         walletBalancePaise: user.walletBalancePaise ?? 0,
         paymentMethods: {
           wallet: (user.walletBalancePaise ?? 0) >= quote.totalAmount,
@@ -129,7 +134,8 @@ export async function placeOrder(requestData) {
         enforceAvailability: true,
       });
       if (result.status !== 200)
-        throw createError(result.body.message, result.status);
+        throw createError(result.body.message, result.status,
+          result.body.code ? { code: result.body.code } : undefined);
       const draft = result.checkout;
       if (draft.totalAmount !== body.expectedTotalPaise)
         throw createError("Prices changed. Review your order again.", 409);
@@ -175,22 +181,12 @@ export async function placeOrder(requestData) {
       if (draft.couponId) {
         const now = new Date();
         const used = await Coupon.updateOne(
-          {
-            _id: draft.couponId,
-            deletedAt: null,
-            isActive: true,
-            startDate: { $lte: now },
-            expiryDate: { $gt: now },
-            $or: [
-              { usageLimit: null },
-              { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
-            ],
-          },
+          { _id: draft.couponId, ...redeemableCouponFilter(now) },
           { $inc: { usedCount: 1 } },
           { session },
         );
         if (used.modifiedCount !== 1)
-          throw createError("Coupon usage limit reached", 409);
+          throw createError("This coupon is no longer available.", 409, { code: "COUPON_UNAVAILABLE" });
       }
       if (!body.buyNow) {
         const cleared = await ShoppingList.updateOne(
@@ -205,6 +201,8 @@ export async function placeOrder(requestData) {
           );
       }
       const { cartId, cartVersion, ...details } = draft;
+      const prices = allocateOrderItemPrices(details);
+      details.items = details.items.map((item, i) => ({ ...item, ...prices[i] }));
       [placed] = await Order.create(
         [
           {
@@ -282,7 +280,7 @@ export function validateCheckoutForm(body, placing = false) {
           "requestId",
           "expectedTotalPaise",
         ]
-      : ["addressId", "couponCode", "buyNow"],
+      : ["addressId", "couponCode", "buyNow", "includeCoupons"],
   );
   if (!/^[a-f0-9]{24}$/i.test(body.addressId || ""))
     throw createValidationError("Invalid address ID");
@@ -291,6 +289,8 @@ export function validateCheckoutForm(body, placing = false) {
     (typeof body.couponCode !== "string" || body.couponCode.length > 40)
   )
     throw createValidationError("Invalid coupon");
+  if (body.includeCoupons !== undefined && typeof body.includeCoupons !== "boolean")
+    throw createValidationError("Invalid coupon list option.");
   if (body.buyNow !== undefined) validateCartItem(body.buyNow);
   if (placing) {
     if (!["cod", "razorpay", "wallet"].includes(body.paymentMethod))

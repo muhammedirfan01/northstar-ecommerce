@@ -35,20 +35,26 @@ export function useDirectory(defaults = {}) {
 export function useAdminData(url, poll = true) {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
-    [reload, setReload] = useState(0);
+    [reload, setReload] = useState(0),
+    [dataUrl, setDataUrl] = useState(null),
+    [errorUrl, setErrorUrl] = useState(null);
   useEffect(() => {
+    if (!url) return;
     const controller = new AbortController();
     const load = () =>
       API.get(url, { signal: controller.signal })
         .then((r) => {
           if (!controller.signal.aborted) {
             setData(r.data.data);
+            setDataUrl(url);
             setError("");
           }
         })
         .catch((e) => {
-          if (!controller.signal.aborted)
+          if (!controller.signal.aborted) {
             setError(e.response?.data?.message || e.message);
+            setErrorUrl(url);
+          }
         });
     load();
     const timer = poll ? setInterval(load, 60000) : null;
@@ -57,7 +63,12 @@ export function useAdminData(url, poll = true) {
       clearInterval(timer);
     };
   }, [url, reload, poll]);
-  return { data, error, refresh: () => setReload((n) => n + 1) };
+  return {
+    data, error,
+    currentData: dataUrl === url ? data : null,
+    currentError: errorUrl === url ? error : "",
+    refresh: () => setReload((n) => n + 1),
+  };
 }
 export const label = (value) =>
   (value || "Pending")

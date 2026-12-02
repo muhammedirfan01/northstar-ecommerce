@@ -75,6 +75,32 @@ test(
         .body.data;
       assert.equal(monthly.trend[0].period, "2026-11");
       assert.equal(monthly.summary.orders, 3);
+
+      const premium = new mongoose.Types.ObjectId();
+      await Order.collection.insertMany([
+        row("Premium", premium, 100000, {
+          refund: { status: "completed", reason: "duplicate_payment", amount: 100000 },
+          items: [{ productId: premium, productName: "Premium", quantity: 1, lineTotalPaise: 100000 }],
+        }),
+        row("Cancelled item", a, 90000, {
+          orderStatus: "cancelled", items: [{ productId: a, quantity: 9, lineTotalPaise: 90000 }],
+        }),
+        row("Shipped item", a, 90000, {
+          orderStatus: "shipped", items: [{ productId: a, quantity: 9, lineTotalPaise: 90000 }],
+        }),
+        row("Free units", a, 0, {
+          items: [{ productId: a, quantity: 4, lineTotalPaise: 0, cancelledQuantity: 1, returnedQuantity: 2 }],
+        }),
+      ]);
+      const updated = (await get({ page: "99" })).body.data;
+      assert.equal(updated.summary.refunded, 40000);
+      assert.equal(updated.summary.unitsSold, 8);
+      assert.deepEqual(updated.topProducts.map(({ id, units }) => [id, units]), [
+        [String(b), 4], [String(a), 3], [String(premium), 1],
+      ]);
+      assert.equal(updated.topProducts[2].netSales, 100000);
+      assert.equal(updated.orders.length, 1);
+      assert.equal(updated.pagination.page, updated.pagination.totalPages);
     } finally {
       if (
         mongoose.connection.name === database &&

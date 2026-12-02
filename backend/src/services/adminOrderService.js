@@ -103,7 +103,7 @@ export async function markOrderPaid(requestData) {
   if (
     order.paymentMethod !== "cod" ||
     !eligible.includes(order.orderStatus) ||
-    order.returnRequest?.status === "completed"
+    (order.returnRequest?.status === "completed" && !order.returnRequest?.items)
   )
     throw createError(
       "Only active cash-on-delivery orders can be marked as paid. Online payments require provider verification.",

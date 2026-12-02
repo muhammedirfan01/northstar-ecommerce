@@ -1,6 +1,7 @@
 // Manage discount coupons and check whether a coupon can still be used.
 
 import Coupon from "../models/Coupon.js";
+import { couponUsageAvailable } from "./couponService.js";
 import { validateFormFields, validateBoolean, validateText, validateQueryNumber, validateId, validateChoice } from "../utils/formValidation.js";
 import { createError } from "../utils/httpError.js";
 import { createValidationError } from "../utils/validation.js";
@@ -9,14 +10,6 @@ const successResponse = (responseData, status = 200) => ({
   status,
   body: { success: true, data: responseData },
 });
-function getAvailableCouponFilter() {
-  return {
-    $or: [
-      { usageLimit: null },
-      { $expr: { $lt: [{ $ifNull: ["$usedCount", 0] }, "$usageLimit"] } },
-    ],
-  };
-}
 export function getCouponStatus(coupon, now = new Date()) {
   if (coupon.deletedAt) return "deleted";
   if (!coupon.isActive) return "inactive";
@@ -67,7 +60,7 @@ export function getCouponFilter(query, now = new Date()) {
   if (query.status === "active") filter.startDate = { $lte: now };
   if (query.status === "scheduled") filter.startDate = { $gt: now };
   if (["active", "scheduled"].includes(query.status))
-    Object.assign(filter, getAvailableCouponFilter());
+    Object.assign(filter, couponUsageAvailable());
   if (query.status === "exhausted") {
     filter.usageLimit = { $ne: null };
     filter.$expr = { $gte: [{ $ifNull: ["$usedCount", 0] }, "$usageLimit"] };

@@ -1,6 +1,10 @@
 // Handle return requests, replacements and returned stock.
 
-import { refundWallet } from "./walletService.js";
+import { refundItemsToWallet, refundWallet } from "./walletService.js";
+import {
+  applyItemAdjustment, availableItems, hasItemAdjustments, parseItemSelection,
+  resolveItemSelection, stockItems,
+} from "./orderItems.js";
 import mongoose from "mongoose";
 import { createHash } from "node:crypto";
 import Product from "../models/Product.js";
@@ -27,7 +31,14 @@ function checkReturnRequestNumber(formData, order) {
 }
 function canRequestAnotherReturn(order) {
   const request = order.returnRequest;
-  return order.orderStatus === "delivered" && order.paymentStatus === "paid" && ((request?.resolution === "replacement" && request.status === "completed" && request.replacementStatus === "delivered") || (["cancelled", "rejected"].includes(request?.status) && !request.replacementReservedAt));
+  if (order.orderStatus !== "delivered" || order.paymentStatus !== "paid" ||
+      (order.items && !availableItems(order).length)) return false;
+  if (request?.status === "completed")
+    return request.resolution === "replacement"
+      ? request.replacementStatus === "delivered"
+      : Boolean(request.items?.length);
+  return ["cancelled", "rejected"].includes(request?.status) &&
+    (!request.replacementReservedAt || Boolean(request.items?.length && request.replacementReleasedAt));
 }
 export async function requestReturn(requestData) {
   validateFormFields(requestData.body, [
@@ -37,7 +48,9 @@ export async function requestReturn(requestData) {
     "description",
     "pickupAddressId",
     "packagingConfirmed",
+    "items",
   ]);
+  const selection = parseItemSelection(requestData.body.items);
   const cycle = getReturnRequestNumber(requestData);
   const {
     resolution = "refund",
@@ -80,6 +93,7 @@ export async function requestReturn(requestData) {
         description: description.trim(),
         pickupAddressId,
         packagingConfirmed: Boolean(enhanced),
+        ...(selection ? { items: selection } : {}),
         photos: photos.map((photo) =>
           createHash("sha256").update(photo.bytes).digest("hex"),
         ),
@@ -94,6 +108,12 @@ export async function requestReturn(requestData) {
     throw createError("Only paid, delivered orders can be replaced.", 409);
   if (cycle === (existing.returnRequest?.cycle || 1) && existing.returnRequest?.requestFingerprint === requestHash)
     return orderResponse(existing);
+  const itemRequest = selection || hasItemAdjustments(existing);
+  if (itemRequest) {
+    if (existing.paymentStatus !== "paid")
+      throw createError("Payment must be confirmed before requesting an item return.", 409);
+    resolveItemSelection(existing, selection);
+  }
   await ReturnPhoto.init();
   const session = await mongoose.startSession();
   let order, uploaded = [], saved = false, usedPhotos = false;
@@ -110,10 +130,18 @@ export async function requestReturn(requestData) {
       const hasRequest = order.returnRequest?.status && order.returnRequest.status !== "none";
       const followup = hasRequest && cycle === currentCycle + 1 && canRequestAnotherReturn(order);
       if (hasRequest && !followup) {
-        if (cycle === currentCycle && (order.returnRequest.requestFingerprint === requestHash || (!enhanced && (order.returnRequest.resolution || "refund") === resolution && order.returnRequest.reason === reason.trim()))) return;
+        const sameLegacyRequest = !enhanced && !selection && !order.returnRequest.items?.length &&
+          (order.returnRequest.resolution || "refund") === resolution && order.returnRequest.reason === reason.trim();
+        if (cycle === currentCycle && (order.returnRequest.requestFingerprint === requestHash || sameLegacyRequest)) return;
         throw createError("A request already exists or has changed. Start a new request from the order page when eligible.", 409);
       }
       if (!hasRequest && cycle !== 1) throw createError("Invalid request cycle. Reload the order and try again.", 409);
+      let selected;
+      if (selection || hasItemAdjustments(order)) {
+        if (order.paymentStatus !== "paid")
+          throw createError("Payment must be confirmed before requesting an item return.", 409);
+        selected = resolveItemSelection(order, selection).selected;
+      }
       if (followup) {
         order.returnHistory.push(order.returnRequest.toObject ? order.returnRequest.toObject() : { ...order.returnRequest });
       }
@@ -147,6 +175,7 @@ export async function requestReturn(requestData) {
         );
       order.returnRequest = {
         cycle,
+        ...(selected ? { items: selected } : {}),
         resolution,
         status: "requested",
         reference: `${resolution === "replacement" ? "REP" : "RET"}-${order.orderId}${cycle > 1 ? `-${cycle}` : ""}`,
@@ -193,7 +222,10 @@ export async function cancelReturn(requestData) {
       if (reserved) {
         if ((order.refund?.reason === "duplicate_payment" && order.refund.status !== "completed") || (order.refund?.status && order.refund.status !== "none" && order.refund.reason !== "duplicate_payment")) throw createError("Resolve the existing refund before cancelling this replacement.", 409);
         await releaseReplacement(order, session);
-        await refundWallet(order, session, { manualRefund: true });
+        if (order.returnRequest.items?.length)
+          await refundReturnedItems(order, session, false);
+        else
+          await refundWallet(order, session, { manualRefund: true });
         order.returnRequest.replacementStatus = "cancelled";
       }
       order.returnRequest.status = "cancelled";
@@ -263,17 +295,21 @@ export async function completeReturn(requestData) {
         await order.save({ session });
         return;
       }
-      await restorePurchasedStock(order, session);
       order.returnRequest.status = "completed";
       order.returnRequest.completedAt = new Date();
-      await refundWallet(order, session);
-      if (order.paymentStatus === "paid")
-        order.refund = {
-          status: "pending",
-          amount: order.totalAmount,
-          method: "wallet",
-          requestedAt: new Date(),
-        };
+      if (order.returnRequest.items?.length) {
+        await refundReturnedItems(order, session, true);
+      } else {
+        await restorePurchasedStock(order, session);
+        await refundWallet(order, session);
+        if (order.paymentStatus === "paid")
+          order.refund = {
+            status: "pending",
+            amount: order.totalAmount,
+            method: "wallet",
+            requestedAt: new Date(),
+          };
+      }
       order.statusHistory.push({ status: "return_completed", at: new Date() });
       await order.save({ session });
     });
@@ -283,9 +319,19 @@ export async function completeReturn(requestData) {
   return orderResponse(order);
 }
 
+async function refundReturnedItems(order, session, restoreStock) {
+  if (order.paymentStatus !== "paid")
+    throw createError("Payment must be confirmed before refunding these items.", 409);
+  const request = order.returnRequest;
+  const { selected, all } = resolveItemSelection(order, request.items);
+  const amount = applyItemAdjustment(order, selected, "returnedQuantity", all);
+  if (restoreStock) await restorePurchasedStock(order, session, stockItems(order, selected));
+  request.refundPaise = await refundItemsToWallet(order, session, "return:" + request.cycle, amount, all);
+}
+
 async function reserveReplacement(order, session) {
   if (order.returnRequest.replacementReservedAt) return;
-  for (const item of order.items) {
+  for (const item of stockItems(order, order.returnRequest.items)) {
     const filter = { _id: item.productId, isListed: true, isPublished: true, deletedAt: null };
     let update;
     if (item.variantId) {
@@ -332,7 +378,7 @@ export async function updateReplacement(requestData) {
 
 async function releaseReplacement(order, session) {
   if (order.returnRequest.replacementReleasedAt) return;
-  for (const item of order.items) {
+  for (const item of stockItems(order, order.returnRequest.items)) {
     const filter = { _id: item.productId }, increment = { __v: 1 };
     if (item.variantId) { filter["variants._id"] = item.variantId; increment["variants.$.stock"] = item.quantity; }
     else increment.stock = item.quantity;

@@ -241,9 +241,8 @@ export default function SalesChart({ current, previous, from, to, group }) {
                 ? active.period + "-01T12:00:00Z"
                 : active.period + "T12:00:00Z",
             ).toLocaleDateString("en-US", {
-              weekday: "long",
               month: "short",
-              day: "numeric",
+              ...(active.period.length === 7 ? { year: "numeric" } : { weekday: "long", day: "numeric" }),
               timeZone: "UTC",
             })}
           </strong>
@@ -262,17 +261,17 @@ export default function SalesChart({ current, previous, from, to, group }) {
           <i className="sr-current-dot" />
           Current <b>{money(net(active))}</b>
         </span>
-        <span>
+        {before && <span>
           <i className="sr-previous-dot" />
           Previous <b>{money(net(before))}</b>
-        </span>
+        </span>}
         <span className="sr-tooltip-orders">
           Orders placed <b>{active.orders} orders</b>
         </span>
       </div>
       <p className="cm-sr-only" aria-live="polite">
-        {active.period}: current {money(net(active))}, previous{" "}
-        {money(net(before))}, {active.orders} orders.
+        {active.period}: current {money(net(active))}
+        {before && ", previous " + money(net(before))}, {active.orders} orders.
       </p>
     </div>
   );

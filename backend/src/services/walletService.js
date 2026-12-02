@@ -78,6 +78,50 @@ export async function debitWallet(order, account, session) {
     { session },
   );
 }
+async function creditRefund(order, session, operation, amountPaise, label) {
+  const updated = await User.findOneAndUpdate(
+    {
+      _id: order.userId,
+      $or: [
+        { walletBalancePaise: { $exists: false } },
+        { walletBalancePaise: { $lte: Number.MAX_SAFE_INTEGER - amountPaise } },
+      ],
+    },
+    { $inc: { walletBalancePaise: amountPaise } },
+    { session, returnDocument: "after" },
+  ).select("+walletBalancePaise");
+  if (!updated)
+    throw createError("Wallet refund could not be recorded. Please retry.", 409);
+  await WalletTransaction.create([{
+    userId: order.userId,
+    orderId: order._id,
+    operation,
+    type: "credit",
+    amountPaise,
+    balanceAfterPaise: updated.walletBalancePaise,
+    description: label + " · " + order.orderId,
+  }], { session });
+}
+
+export async function refundItemsToWallet(order, session, key, amount, all) {
+  if (order.paymentStatus !== "paid") return 0;
+  if (["pending", "processing", "failed"].includes(order.refund?.status))
+    throw createError("Resolve the existing refund before processing an item refund.", 409);
+  if (amount > 0) {
+    const operation = "item-refund:" + key;
+    await creditRefund(order, session, operation, amount, "Item refund");
+    order.itemRefundPaise = (order.itemRefundPaise || 0) + amount;
+    order.paymentHistory.push({
+      status: all ? "refunded" : "item_refunded",
+      reference: operation,
+      note: "Refund credited to Northstar Wallet",
+      at: new Date(),
+    });
+  }
+  if (all) order.paymentStatus = "refunded";
+  return amount;
+}
+
 // Run this with the cancellation or return so its database changes succeed or fail together.
 export async function refundWallet(order, session, { onlineCancellation = false, manualRefund = false } = {}) {
   if (order.paymentStatus !== "paid" || (order.paymentMethod !== "wallet" && !((onlineCancellation && order.paymentMethod === "razorpay") || (manualRefund && ["cod", "razorpay"].includes(order.paymentMethod))))) return;
@@ -87,38 +131,8 @@ export async function refundWallet(order, session, { onlineCancellation = false,
     orderId: order._id,
     operation: "refund",
   }).session(session);
-  if (!existing) {
-    const updated = await User.findOneAndUpdate(
-      {
-        _id: order.userId,
-        $or: [
-          { walletBalancePaise: { $exists: false } },
-          { walletBalancePaise: { $lte: Number.MAX_SAFE_INTEGER - order.totalAmount } },
-        ],
-      },
-      { $inc: { walletBalancePaise: order.totalAmount } },
-      { session, returnDocument: "after" },
-    ).select("+walletBalancePaise");
-    if (!updated)
-      throw createError(
-        "Wallet refund could not be recorded. Please retry.",
-        409,
-      );
-    await WalletTransaction.create(
-      [
-        {
-          userId: order.userId,
-          orderId: order._id,
-          operation: "refund",
-          type: "credit",
-          amountPaise: order.totalAmount,
-          balanceAfterPaise: updated.walletBalancePaise,
-          description: `Refund · ${order.orderId}`,
-        },
-      ],
-      { session },
-    );
-  }
+  if (!existing)
+    await creditRefund(order, session, "refund", order.totalAmount, "Refund");
   order.refund = {
     status: "completed",
     amount: order.totalAmount,

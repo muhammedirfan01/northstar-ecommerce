@@ -1,5 +1,6 @@
 import { canRefundToWallet } from "./refundOptions.js";
 import RequestHistory from "../../orders/RequestHistory.jsx";
+import { requestedOrderItems } from "../../orders/requestEligibility.js";
 import ReplacementProgress from "../../orders/ReplacementProgress.jsx";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -43,6 +44,7 @@ function ReturnDialog({ initial, close, refresh }) {
     }
   }
   const request = order.returnRequest,
+    items = requestedOrderItems(order),
     address = request.pickupAddress || order.shippingAddress;
   return (
     <Modal
@@ -62,7 +64,7 @@ function ReturnDialog({ initial, close, refresh }) {
           </div>
           <div>
             <small>Requested {date(request.requestedAt)}</small>
-            <span>{request.resolution === "replacement" ? "Replacement" : "Return & refund"} · All order items</span>
+            <span>{request.resolution === "replacement" ? "Replacement" : "Return & refund"} · {items.reduce((total, item) => total + item.quantity, 0)} units</span>
           </div>
         </div>
         <div className="ops-detail-grid">
@@ -95,7 +97,7 @@ function ReturnDialog({ initial, close, refresh }) {
           </section>
           <section className="ops-detail-full">
             <h3>Returned items</h3>
-            {order.items.map((item, i) => (
+            {items.map((item, i) => (
               <div className="ops-return-item" key={i}>
                 {item.productImage && <img src={item.productImage} alt="" />}
                 <div>
@@ -104,7 +106,7 @@ function ReturnDialog({ initial, close, refresh }) {
                     {item.variantName} · Qty: {item.quantity}
                   </small>
                 </div>
-                <strong>{money(item.lineTotalPaise)}</strong>
+                <strong>{money(item.unitPricePaise * item.quantity)}</strong>
               </div>
             ))}
           </section>
@@ -175,7 +177,9 @@ function ReturnDialog({ initial, close, refresh }) {
           <div className="ops-notice">
             <p>
               Confirm receipt only after the returned goods have arrived. This
-              {request.resolution === "replacement" ? "reserves replacement stock once without restocking the returned item or issuing a refund." : "restores inventory once and creates any refund due."}
+              {request.resolution === "replacement" ? " reserves stock for the selected replacements." : request.items?.length
+                ? " restores the selected quantities to stock and credits any refund to the customer’s wallet."
+                : " restores inventory and records any refund due."}
             </p>
             <button
               className="ops-primary"
@@ -186,6 +190,7 @@ function ReturnDialog({ initial, close, refresh }) {
             </button>
           </div>
         )}
+        {request.refundPaise > 0 && <p className="ops-notice">{money(request.refundPaise)} credited to Northstar Wallet for this request.</p>}
         {order.refund?.status && order.refund.status !== "none" && (
           <section>
             <h3>Refund: {label(order.refund.status)}</h3>
@@ -333,7 +338,7 @@ export default function AdminReturns() {
                   "Customer",
                   "Item",
                   "Requested",
-                  "Amount",
+                  "Refund amount",
                   "Return status",
                   "Refund",
                   "Actions",
@@ -343,8 +348,12 @@ export default function AdminReturns() {
               </tr>
             </thead>
             <tbody>
-              {data?.orders.map((o) => (
-                <tr key={o.id}>
+              {data?.orders.map((o) => {
+                const items = requestedOrderItems(o);
+                const item = items[0];
+                const selected = o.returnRequest.items?.length;
+                const amount = selected ? o.returnRequest.refundPaise : o.refund?.amount;
+                return <tr key={o.id}>
                   <td className="ops-reference">
                     {o.returnRequest.reference || `RET-${o.orderId}`}
                     <small>{o.orderId}</small>
@@ -356,27 +365,25 @@ export default function AdminReturns() {
                   <td>
                     <div
                       className="ops-return-product"
-                      title={o.items[0]?.productName}
+                      title={item?.productName}
                     >
-                      {o.items[0]?.productName}
+                      {item?.productName}
                       <small>
-                        {o.items.length > 1
-                          ? `+${o.items.length - 1} more items`
-                          : o.items[0]?.variantName}
+                        {items.length > 1
+                          ? `+${items.length - 1} more products`
+                          : item?.quantity ? "Qty " + item.quantity + (item.variantName ? " · " + item.variantName : "") : ""}
                       </small>
                     </div>
                   </td>
                   <td>{date(o.returnRequest.requestedAt)}</td>
-                  <td className="ops-nowrap">{money(o.totalAmount)}</td>
+                  <td className="ops-nowrap">{amount ? money(amount) : "—"}</td>
                   <td>
                     <Badge value={o.returnRequest.status} />
                   </td>
                   <td>
-                    {o.refund?.status && o.refund.status !== "none" ? (
-                      <Badge value={o.refund.status} />
-                    ) : (
-                      "—"
-                    )}
+                    {selected ? (amount ? <Badge value="completed" /> : "—")
+                      : o.refund?.status && o.refund.status !== "none"
+                        ? <Badge value={o.refund.status} /> : "—"}
                   </td>
                   <td>
                     <button
@@ -387,8 +394,8 @@ export default function AdminReturns() {
                       <MoreHorizontal size={18} />
                     </button>
                   </td>
-                </tr>
-              ))}
+                </tr>;
+              })}
               {!data && (
                 <tr>
                   <td colSpan="8">

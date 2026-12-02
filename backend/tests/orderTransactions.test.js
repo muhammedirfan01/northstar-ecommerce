@@ -192,6 +192,123 @@ test(
         assert.equal((await Coupon.findById(coupon.id)).usedCount, 1);
         assert.equal((await ShoppingList.findOne({ userId: s.userId })).cart.length, 0);
       });
+      await t.test("checkout lists applicable coupons and item cancellations and returns refund only selected quantities", async () => {
+        const s = await seed();
+        await User.updateOne({ _id: s.userId }, { $set: { walletBalancePaise: 50000 } });
+        await ShoppingList.updateOne({ userId: s.userId }, { $set: { "cart.0.quantity": 3 } });
+        const now = Date.now();
+        const terms = {
+          discountType: "percentage", discountValue: 10, minPurchasePaise: 30000,
+          maxDiscountPaise: 2000, usageLimit: 1,
+          startDate: new Date(now - 60000), expiryDate: new Date(now + 300000),
+        };
+        const [coupon] = await Coupon.create([
+          { ...terms, code: "SAVEITEM" },
+          { ...terms, code: "TOOHIGH", minPurchasePaise: 30001 },
+          { ...terms, code: "EXHAUSTED", usedCount: 1 },
+          { ...terms, code: "EXPIRED", startDate: new Date(now - 120000), expiryDate: new Date(now - 60000) },
+          { ...terms, code: "SCHEDULED", startDate: new Date(now + 60000) },
+          { ...terms, code: "INACTIVE", isActive: false },
+          { ...terms, code: "DELETED", deletedAt: new Date(now) },
+        ]);
+        const quote = await call(s.customer, "/orders/preview", "POST", {
+          addressId: s.body.addressId, couponCode: " saveitem ", includeCoupons: true,
+        });
+        assert.equal(quote.status, 200, JSON.stringify(quote.body));
+        assert.deepEqual(quote.body.data.availableCoupons.map(({ code, discountPaise }) =>
+          [code, discountPaise]), [["SAVEITEM", 2000]]);
+        const rejected = await call(s.customer, "/orders/preview", "POST", {
+          addressId: s.body.addressId, couponCode: "TOOHIGH", includeCoupons: true,
+        });
+        assert.equal(rejected.body.code, "COUPON_UNAVAILABLE");
+
+        const result = await call(s.customer, "/orders", "POST", {
+          ...s.body, couponCode: "saveitem", paymentMethod: "wallet",
+          expectedTotalPaise: quote.body.data.totalAmount,
+        });
+        assert.equal(result.status, 201, JSON.stringify(result.body));
+        const order = result.body.data.order;
+        assert.equal(order.couponCode, "SAVEITEM");
+        assert.equal(order.totalAmount, 33000);
+        const path = "/orders/" + order.id;
+        const one = [{ line: 0, quantity: 1 }];
+        const cancelBody = { requestId: randomUUID(), items: one };
+        const [first, retry] = await Promise.all([
+          call(s.customer, path + "/cancel", "POST", cancelBody),
+          call(s.customer, path + "/cancel", "POST", cancelBody),
+        ]);
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        assert.equal(retry.status, 200, JSON.stringify(retry.body));
+        assert.equal(retry.body.data.order.items[0].cancelledQuantity, 1);
+        assert.equal(retry.body.data.order.itemRefundPaise, 9333);
+        assert.equal(retry.body.data.order.orderStatus, "confirmed");
+        assert.equal((await Product.findById(s.productId)).stock, 8);
+        assert.equal((await Coupon.findById(coupon.id)).usedCount, 1);
+
+        for (const status of ["shipped", "out_for_delivery", "delivered"]) {
+          const changed = await call(s.admin, "/admin" + path + "/status", "PATCH", { status });
+          assert.equal(changed.status, 200, JSON.stringify(changed.body));
+        }
+        const unavailable = await call(s.customer, path + "/return", "POST", {
+          reason: "Item was damaged", items: [{ line: 0, quantity: 3 }],
+        });
+        assert.equal(unavailable.status, 409);
+        const requested = await call(s.customer, path + "/return", "POST", {
+          reason: "Item was damaged", items: one,
+        });
+        assert.equal(requested.status, 200, JSON.stringify(requested.body));
+        assert.deepEqual(requested.body.data.order.returnRequest.items, one);
+        const accepted = await call(s.admin, "/admin" + path + "/return/review", "POST", { decision: "accepted" });
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const completed = await call(s.admin, "/admin" + path + "/return/complete", "POST", {});
+          assert.equal(completed.status, 200, JSON.stringify(completed.body));
+          assert.equal(completed.body.data.order.items[0].returnedQuantity, 1);
+          assert.equal(completed.body.data.order.itemRefundPaise, 18666);
+          assert.equal(completed.body.data.order.paymentStatus, "paid");
+        }
+        assert.equal((await Product.findById(s.productId)).stock, 9);
+        assert.equal((await User.findById(s.userId).select("+walletBalancePaise")).walletBalancePaise, 35666);
+
+        const report = await call(s.admin, "/admin/reports/sales");
+        assert.equal(report.status, 200, JSON.stringify(report.body));
+        assert.equal(report.body.data.summary.unitsSold, 1);
+        assert.equal(report.body.data.summary.refunded, 18666);
+        assert.equal(report.body.data.topProducts[0].netSales, 9334);
+
+        const followUp = await call(s.customer, path + "/return", "POST", {
+          requestCycle: 2, reason: "Second item was damaged", items: one,
+        });
+        assert.equal(followUp.status, 200, JSON.stringify(followUp.body));
+        assert.equal(followUp.body.data.order.returnHistory.length, 1);
+      });
+      await t.test("an unpaid COD item cancellation lowers the amount due and a full cancellation restores coupon usage", async () => {
+        const s = await seed();
+        await ShoppingList.updateOne({ userId: s.userId }, { $set: { "cart.0.quantity": 2 } });
+        const coupon = await Coupon.create({
+          code: "FIXED1000", discountType: "fixed", discountValue: 1000,
+          startDate: new Date(Date.now() - 60000), expiryDate: new Date(Date.now() + 60000),
+        });
+        const placed = await call(s.customer, "/orders", "POST", {
+          ...s.body, couponCode: coupon.code, expectedTotalPaise: 24000,
+        });
+        assert.equal(placed.status, 201, JSON.stringify(placed.body));
+        const path = "/orders/" + placed.body.data.order.id;
+        const partial = await call(s.customer, path + "/cancel", "POST", {
+          requestId: randomUUID(), items: [{ line: 0, quantity: 1 }],
+        });
+        assert.equal(partial.status, 200, JSON.stringify(partial.body));
+        assert.equal(partial.body.data.order.totalAmount, 14500);
+        assert.equal(partial.body.data.order.originalTotalAmount, 24000);
+        assert.equal(partial.body.data.order.itemRefundPaise, 0);
+        assert.equal((await Coupon.findById(coupon.id)).usedCount, 1);
+        const full = await call(s.customer, path + "/cancel", "POST", {});
+        assert.equal(full.status, 200, JSON.stringify(full.body));
+        assert.equal(full.body.data.order.orderStatus, "cancelled");
+        assert.equal(full.body.data.order.items[0].cancelledQuantity, 2);
+        assert.equal((await Product.findById(s.productId)).stock, 10);
+        assert.equal((await Coupon.findById(coupon.id)).usedCount, 0);
+      });
       await t.test("product forms reject stock changed by checkout and accept a refreshed version", async () => {
         const s = await seed();
         const images = [1, 2, 3].map(n => ({ _id: oid(), publicId: "fixture/" + n, url: "https://example.test/" + n }));
@@ -467,6 +584,9 @@ test(
         const s = await seed(20), placed = await call(s.customer, "/orders", "POST", s.body), id = placed.body.data.order.id;
         await Order.updateOne({ _id: id }, { $set: { paymentMethod: "razorpay", paymentStatus: "paid", refund: { method: "razorpay", status: "processing", amount: 15000 } } });
         assert.equal((await call(s.customer, `/orders/${id}/cancel`, "POST", {})).status, 409);
+        assert.equal((await call(s.customer, "/orders/" + id + "/cancel", "POST", {
+          requestId: randomUUID(), items: [{ line: 0, quantity: 1 }],
+        })).status, 409);
         await Order.updateOne({ _id: id }, { $set: { orderStatus: "shipped", "refund.status": "none" } });
         assert.equal((await call(s.customer, `/orders/${id}/cancel`, "POST", {})).status, 409);
         assert.equal(await WalletTransaction.countDocuments(), 0);
@@ -2378,7 +2498,6 @@ test(
           const s = await seed();
           const form = {
             name: "Audio fixture",
-            description: "",
             scope: "category",
             targetId: String(s.categoryId),
             discountType: "percentage",
@@ -2424,9 +2543,11 @@ test(
             s.customer,
             "/orders/preview",
             "POST",
-            previewBody,
+            { ...previewBody, includeCoupons: true },
           );
           assert.equal(quote.body.data.offerDiscount, 2000);
+          assert.deepEqual(quote.body.data.availableCoupons.map(({ code, discountPaise }) =>
+            [code, discountPaise]), [["OFFER10", 800]]);
           assert.equal(quote.body.data.couponDiscount, 800);
           assert.equal(quote.body.data.totalAmount, 12200);
           const stale = await call(s.customer, "/orders", "POST", {
@@ -2534,6 +2655,9 @@ test(
             refunded: 15000,
             completedOrders: 0,
             completedSales: 0,
+            cancelledOrders: 0,
+            netSales: 20000,
+            unitsSold: 0,
           });
           assert.equal(result.body.data.orders[0].orderId, "NS-SALES-0");
           assert.equal(result.body.data.trend[0].period, "2026-11-10");
@@ -2559,6 +2683,9 @@ test(
             refunded: 0,
             completedOrders: 0,
             completedSales: 0,
+            cancelledOrders: 0,
+            netSales: 0,
+            unitsSold: 0,
           });
         },
       );

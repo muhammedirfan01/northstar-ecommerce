@@ -255,6 +255,7 @@ export async function startPayment(requestData) {
       order = await Order.findById(order._id);
       if (!order.razorpayOrderId) order = await findRazorpayOrder(order);
     } else {
+      order = claimed;
       let provider;
       try {
         provider = await sendRazorpayRequest("/orders", {

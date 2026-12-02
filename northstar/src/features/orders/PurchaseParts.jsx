@@ -17,6 +17,8 @@ export function ProductRow({ item, children }) {
         <h3>{item.productName}</h3>
         <p>{item.variantName || "Northstar collection"}</p>
         <small>Qty: {item.quantity}</small>
+        {item.cancelledQuantity > 0 && <small className="purchase-item-status">{item.cancelledQuantity} cancelled</small>}
+        {item.returnedQuantity > 0 && <small className="purchase-item-status">{item.returnedQuantity} returned</small>}
         {children}
       </div>
       <strong>{money(item.lineTotalPaise)}</strong>
@@ -68,7 +70,11 @@ export function PriceSummary({ order }) {
       )}
       <dt>Tax</dt>
       <dd>{money(order.tax || 0)}</dd>
-      <dt className="purchase-total">Total payable</dt>
+      {order.originalTotalAmount > order.totalAmount && <>
+        <dt>Cancelled before payment</dt>
+        <dd>−{money(order.originalTotalAmount - order.totalAmount)}</dd>
+      </>}
+      <dt className="purchase-total">{order.itemRefundPaise ? "Order total before refunds" : "Total payable"}</dt>
       <dd className="purchase-total">{money(order.totalAmount)}</dd>
     </dl>
   );

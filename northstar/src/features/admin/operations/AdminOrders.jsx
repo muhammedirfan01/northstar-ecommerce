@@ -227,10 +227,11 @@ export default function AdminOrders() {
           order={action.order}
           action={action.type}
           close={() => setAction(null)}
-          saved={() => {
+          saved={(updated) => {
             setOperationError("");
             setNotice(
-              action.type === "paid" ? "Payment recorded." : "Order cancelled.",
+              action.type === "paid" ? "Payment recorded."
+                : updated.orderStatus === "cancelled" ? "Order cancelled." : "Selected items cancelled.",
             );
             setAction(null);
             refresh();

@@ -87,16 +87,18 @@ export function createInvoicePdf(order) {
     drawTableHeading();
     for (const item of order.items) {
       const name = `${item.productName}${item.variantName ? ` / ${item.variantName}` : ""}`;
-      const height = Math.max(
-        34,
-        pdf.fontSize(10).heightOfString(name, { width: 235 }) + 16,
-      );
+      const adjustment = [
+        item.cancelledQuantity ? item.cancelledQuantity + " cancelled" : "",
+        item.returnedQuantity ? item.returnedQuantity + " returned" : "",
+      ].filter(Boolean).join(" / ");
+      const label = adjustment ? name + "\n" + adjustment : name;
+      const height = Math.max(34, pdf.fontSize(10).heightOfString(label, { width: 235 }) + 16);
       if (verticalPosition + height > 740) {
         pdf.addPage();
         verticalPosition = 48;
         drawTableHeading();
       }
-      pdf.fillColor("#17252c").text(name, 58, verticalPosition, { width: 235 });
+      pdf.fillColor("#17252c").text(label, 58, verticalPosition, { width: 235 });
       pdf.text(String(item.quantity), 304, verticalPosition, { width: 30 });
       pdf.text(formatMoney(item.unitPricePaise), 340, verticalPosition, {
         width: 98,
@@ -113,7 +115,7 @@ export function createInvoicePdf(order) {
         .strokeColor("#e4e7e8")
         .stroke();
     }
-    if (verticalPosition + 205 > 755) {
+    if (verticalPosition + (order.originalTotalAmount || order.itemRefundPaise ? 260 : 205) > 755) {
       pdf.addPage();
       verticalPosition = 48;
     }
@@ -122,7 +124,10 @@ export function createInvoicePdf(order) {
       ["Shipping", order.shippingCharge],
       ["Tax", order.tax],
       ["Discount", -order.discount],
+      ...(order.originalTotalAmount > order.totalAmount
+        ? [["Cancelled before payment", order.totalAmount - order.originalTotalAmount]] : []),
       ["Order total", order.totalAmount],
+      ...(order.itemRefundPaise ? [["Item refunds to wallet", -order.itemRefundPaise]] : []),
     ]) {
       pdf
         .fontSize(label === "Order total" ? 13 : 10)

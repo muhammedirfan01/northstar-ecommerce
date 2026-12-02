@@ -1,5 +1,6 @@
 import RequestHistory from "./RequestHistory.jsx";
-import { canStartFollowup } from "./requestEligibility.js";
+import { canRequestService, canStartFollowup, remainingQuantity } from "./requestEligibility.js";
+import { OrderItemSelection, RequestedItems } from "./OrderItemSelection.jsx";
 import WalletRefundNotice from "./WalletRefundNotice.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -7,7 +8,6 @@ import { Camera, Check, RotateCcw, Wallet, X } from "lucide-react";
 import ReplacementProgress from "./ReplacementProgress.jsx";
 import CancelReturnButton from "./CancelReturnButton.jsx";
 import API from "../../api/API.js";
-import { money } from "../../utils/money.js";
 import { useCustomerOrder, titleCase } from "./purchaseData.js";
 import { ProductRow, DeliveryAddress } from "./PurchaseParts.jsx";
 import "./purchase.css";
@@ -99,11 +99,9 @@ function Submitted({ order, close }) {
           </div>
           <dl className="purchase-prices">
             <dt>Items</dt>
-            <dd>{order.items.reduce((n, i) => n + i.quantity, 0)}</dd>
+            <dd>{(order.returnRequest.items || order.items).reduce((n, item) => n + item.quantity, 0)}</dd>
             <dt>Resolution</dt>
             <dd>{order.returnRequest.resolution === "replacement" ? "Replacement" : "Return & refund"}</dd>
-            <dt>Order amount</dt>
-            <dd>{money(order.totalAmount)}</dd>
             <dt>Pickup location</dt>
             <dd>
               {
@@ -149,6 +147,12 @@ export default function ReturnRequest() {
   const { id } = useParams(),
     { order, setOrder, error } = useCustomerOrder(id);
   const [resolution, setResolution] = useState("refund");
+  const [selectedItems, setSelectedItems] = useState(null);
+  const available = order?.items.flatMap((item, line) => {
+    const quantity = remainingQuantity(item);
+    return quantity ? [{ line, quantity }] : [];
+  }) || [];
+  const selection = selectedItems ?? (available.length === 1 ? available : []);
   const [reason, setReason] = useState(""),
     [description, setDescription] = useState(""),
     [photos, setPhotos] = useState([]),
@@ -188,12 +192,13 @@ export default function ReturnRequest() {
   }
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !selection.length) return;
     setBusy(true);
     setActionError("");
     try {
       const body = {
         resolution,
+        items: selection,
         ...(canStartFollowup(order) ? { requestCycle: (order.returnRequest.cycle || 1) + 1 } : {}),
         reason,
         description,
@@ -204,7 +209,7 @@ export default function ReturnRequest() {
       if (photos.length) {
         payload = new FormData();
         for (const [key, value] of Object.entries(body))
-          payload.append(key, String(value));
+          payload.append(key, key === "items" ? JSON.stringify(value) : String(value));
         photos.forEach((file) => payload.append("photos", file));
       }
       const { data } = await API.post(`/orders/${id}/return`, payload);
@@ -214,6 +219,7 @@ export default function ReturnRequest() {
       setDescription("");
       setPhotos([]);
       setResolution("refund");
+      setSelectedItems(null);
       setSubmitted(true);
     } catch (e) {
       setActionError(e.response?.data?.message || e.message);
@@ -243,7 +249,7 @@ export default function ReturnRequest() {
             {order.items.map((item, i) => (
               <ProductRow key={i} item={item} />
             ))}
-            <small>This request includes all items in the order.</small>
+            {existing && <RequestedItems order={order} selection={order.returnRequest.items} />}
           </div>
           {existing ? (
             <section className="purchase-panel">
@@ -256,14 +262,15 @@ export default function ReturnRequest() {
               <RequestHistory order={order} />
               <Link to={`/orders/${id}`}>View {order.returnRequest.resolution === "replacement" ? "replacement" : "return"} status →</Link>
             </section>
-          ) : order.orderStatus !== "delivered" ? (
+          ) : !canRequestService(order) || order.paymentStatus !== "paid" ? (
             <section className="purchase-panel">
               <h2>Return unavailable</h2>
-              <p>Return requests are available after delivery.</p>
+              <p>{order.orderStatus !== "delivered" ? "Return requests are available after delivery." : "There are no paid items available for a new request."}</p>
               <Link to={`/orders/${id}`}>View order details</Link>
             </section>
           ) : (
             <form onSubmit={submit}>
+              <OrderItemSelection items={order.items} selection={selection} onChange={setSelectedItems} disabled={busy} action={resolution === "replacement" ? "replace" : "return"} />
               <div className="purchase-return-choices">
                 <label className={`purchase-return-choice ${resolution === "refund" ? "is-selected" : ""}`}>
                   <div>
@@ -279,8 +286,7 @@ export default function ReturnRequest() {
                   </div>
                   <h2>Request Return & Refund</h2>
                   <p>
-                    Return your order for review. An approved return is eligible
-                    for a refund after the goods are received.
+                    Send the selected items back for review. Approved refunds go to your Northstar Wallet after receipt.
                   </p>
                 </label>
                 <label className={`purchase-return-choice ${resolution === "replacement" ? "is-selected" : ""}`}>
@@ -417,7 +423,7 @@ export default function ReturnRequest() {
                 included accessories.
               </label>
               <div className="purchase-buttons">
-                <button className="purchase-primary" disabled={busy}>
+                <button className="purchase-primary" disabled={busy || !selection.length}>
                   {busy ? "Submitting…" : resolution === "replacement" ? "Submit replacement request →" : "Submit return request →"}
                 </button>
                 <Link className="purchase-button purchase-text" to="/orders">

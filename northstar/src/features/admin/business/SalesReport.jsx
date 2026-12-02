@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   IndianRupee,
   ShoppingBag,
@@ -13,12 +13,13 @@ import {
   useAdminData,
   useDirectory,
   download,
+  label,
 } from "../operations/data.js";
 import SalesChart from "./SalesChart.jsx";
 import "./sales-report.css";
 const DAY = 86400000;
 const iso = (time) => new Date(time).toISOString().slice(0, 10);
-const net = (s) => (s?.collected || 0) - (s?.refunded || 0);
+const net = (s) => s?.netSales ?? ((s?.collected || 0) - (s?.refunded || 0));
 const average = (s) =>
   s?.completedOrders ? Math.round(s.completedSales / s.completedOrders) : 0;
 function Growth({ value, previous }) {
@@ -39,65 +40,102 @@ function Growth({ value, previous }) {
     </span>
   );
 }
+function DateFilters({ from, to, today, group, onApply }) {
+  const [start, setStart] = useState(from);
+  const [end, setEnd] = useState(to);
+  const [interval, setInterval] = useState(group);
+  const [message, setMessage] = useState("");
+  return (
+    <form className="sr-date-filters" onSubmit={(event) => {
+      event.preventDefault();
+      const days = (Date.parse(end) - Date.parse(start)) / DAY + 1;
+      if (!Number.isFinite(days) || days < 1 || days > 366) {
+        setMessage("Choose a date range of up to 366 days.");
+        return;
+      }
+      onApply(start, end, interval);
+    }}>
+      <label>From <input type="date" required value={start} max={today} onChange={(event) => setStart(event.target.value)} /></label>
+      <label>To <input type="date" required value={end} max={today} onChange={(event) => setEnd(event.target.value)} /></label>
+      <label>Group by <select value={interval} onChange={(event) => setInterval(event.target.value)}>
+        <option value="day">Day</option>
+        <option value="month">Month</option>
+      </select></label>
+      <button type="submit" className="sr-download">Apply dates</button>
+      {message && <p role="alert">{message}</p>}
+    </form>
+  );
+}
+
+function alignPreviousTrend(rows, from, to, duration, group) {
+  const byDate = new Map(rows.map((point) => [point.period, point]));
+  const periods = new Map();
+  for (let at = Date.parse(from); at <= Date.parse(to); at += DAY) {
+    const period = iso(at).slice(0, group === "month" ? 7 : 10);
+    const bucket = periods.get(period) || { period, collected: 0, refunded: 0, orders: 0 };
+    const row = byDate.get(iso(at - duration));
+    bucket.collected += row?.collected || 0;
+    bucket.refunded += row?.refunded || 0;
+    bucket.orders += row?.orders || 0;
+    periods.set(period, bucket);
+  }
+  return [...periods.values()];
+}
+
 export default function SalesReport() {
   const [today] = useState(() => iso(Date.now() + 330 * 60000));
   const [, setParams] = useSearchParams();
-  const { values, query } = useDirectory({
+  const { values, query, change } = useDirectory({
     from: today.slice(0, 7) + "-01",
     to: today,
     group: "day",
     sort: "newest",
   });
-  const { data, error, refresh } = useAdminData(
-    `/admin/reports/sales?${query}`,
-  );
   const duration = Date.parse(values.to) - Date.parse(values.from) + DAY;
   const valid =
-    Number.isFinite(duration) && duration > 0 && duration <= 366 * DAY;
+    Number.isFinite(duration) && duration > 0 && duration <= 366 * DAY &&
+    values.to <= today && ["day", "month"].includes(values.group);
+  const url = valid ? `/admin/reports/sales?${query}` : null;
+  const current = useAdminData(url);
+  const { currentData: data, currentError: error } = current;
   const previousTo = Date.parse(values.from) - DAY;
   const previousQuery = new URLSearchParams(query);
   previousQuery.set("from", iso(valid ? previousTo - duration + DAY : 0));
   previousQuery.set("to", iso(valid ? previousTo : 0));
   previousQuery.set("page", "1");
-  const { data: previous, error: comparisonError } = useAdminData(
-    `/admin/reports/sales?${previousQuery}`,
-  );
+  previousQuery.set("group", "day");
+  const comparisonUrl = valid ? `/admin/reports/sales?${previousQuery}` : null;
+  const comparison = useAdminData(comparisonUrl);
+  const { currentData: previous, currentError: comparisonError } = comparison;
   const [exportError, setExportError] = useState("");
   const [busy, setBusy] = useState(false);
   const [productPage, setProductPage] = useState(1);
   const [productLimit, setProductLimit] = useState(6);
+  const [rankBy, setRankBy] = useState("units");
   const presets = [
     ["Last 7 Days", iso(Date.parse(today) - 6 * DAY)],
     ["This Month", today.slice(0, 7) + "-01"],
     ["Last 3 Months", iso(Date.parse(today) - 89 * DAY)],
     ["Year to Date (YTD)", today.slice(0, 4) + "-01-01"],
   ];
-  function selectRange(from) {
+  function selectRange(from, to = today, group = "day") {
     const next = new URLSearchParams(query);
     next.set("from", from);
-    next.set("to", today);
-    next.set("group", "day");
+    next.set("to", to);
+    next.set("group", group);
     next.delete("page");
     setProductPage(1);
     setParams(next, { replace: true });
   }
   const products = data?.topProducts || [];
+  const rankedProducts = rankBy === "sales"
+    ? [...products].sort((a, b) => b.netSales - a.netSales || b.units - a.units)
+    : products;
   const totalPages = Math.max(1, Math.ceil(products.length / productLimit));
   const page = Math.min(productPage, totalPages);
-  const previousTrend = [];
-  if (valid)
-    for (let at = previousTo - duration + DAY; at <= previousTo; at += DAY) {
-      const period = iso(at).slice(0, values.group === "month" ? 7 : 10);
-      if (previousTrend.at(-1)?.period !== period)
-        previousTrend.push(
-          previous?.trend?.find((p) => p.period === period) || {
-            period,
-            collected: 0,
-            refunded: 0,
-            orders: 0,
-          },
-        );
-    }
+  const previousTrend = previous
+    ? alignPreviousTrend(previous.trend, values.from, values.to, duration, values.group)
+    : [];
   const summary = data?.summary;
   const old = !comparisonError ? previous?.summary : null;
   return (
@@ -118,7 +156,7 @@ export default function SalesReport() {
           </div>
           <button
             className="sr-download"
-            disabled={busy}
+            disabled={busy || !valid}
             onClick={async () => {
               setBusy(true);
               setExportError("");
@@ -134,16 +172,18 @@ export default function SalesReport() {
               }
             }}
           >
-            {busy ? "Downloading…" : "↓  Download Report"}
+            {busy ? "Downloading…" : "Download order CSV"}
           </button>
         </div>
       </header>
+      <DateFilters key={values.from + ":" + values.to + ":" + values.group}
+        from={values.from} to={values.to} today={today} group={values.group} onApply={selectRange} />
       <p className="sr-range">
         Reporting Range:{" "}
         <strong>
           {valid
             ? `${date(values.from + "T12:00:00Z")} – ${date(values.to + "T12:00:00Z")}`
-            : "Choose a reporting period above"}
+            : "Choose a valid reporting period"}
         </strong>
       </p>
       {(error || exportError) && (
@@ -152,7 +192,7 @@ export default function SalesReport() {
           <button
             onClick={() => {
               setExportError("");
-              refresh();
+              current.refresh();
             }}
           >
             Retry
@@ -167,6 +207,27 @@ export default function SalesReport() {
             net(summary),
             old ? net(old) : null,
             IndianRupee,
+          ],
+          [
+            "Payments collected",
+            summary ? money(summary.collected) : "—",
+            summary?.collected || 0,
+            old?.collected,
+            IndianRupee,
+          ],
+          [
+            "Refunds completed",
+            summary ? money(summary.refunded) : "—",
+            summary?.refunded || 0,
+            old?.refunded,
+            ReceiptText,
+          ],
+          [
+            "Units sold",
+            summary?.unitsSold ?? "—",
+            summary?.unitsSold || 0,
+            old?.unitsSold,
+            Package,
           ],
           [
             "Completed Orders",
@@ -255,16 +316,23 @@ export default function SalesReport() {
           />
         ) : (
           <p className="sr-empty">
-            {error ? "Report could not be loaded." : "Loading report…"}
+            {error ? "Report could not be loaded." : !valid ? "Choose a valid reporting period." : "Loading report…"}
           </p>
         )}
       </section>
       <section className="sr-card sr-products">
         <div className="sr-card-heading">
-          <h2>
-            Top-Selling Products <small>• Ranked by net sales</small>
-          </h2>
-          <span className="sr-pill">Selected reporting period</span>
+          <div>
+            <h2>Top-selling products</h2>
+            <p className="sr-muted">Paid, delivered units after cancellations and returns. Variants are grouped by product.</p>
+          </div>
+          <label className="sr-rank">Rank by <select value={rankBy} onChange={(event) => {
+            setRankBy(event.target.value);
+            setProductPage(1);
+          }}>
+            <option value="units">Units sold</option>
+            <option value="sales">Net product sales</option>
+          </select></label>
         </div>
         <div className="cm-table-scroll">
           <table className="cm-table">
@@ -272,11 +340,11 @@ export default function SalesReport() {
               <tr>
                 <th>Product</th>
                 <th>Units sold</th>
-                <th>Net sales</th>
+                <th>Net product sales</th>
               </tr>
             </thead>
             <tbody>
-              {products
+              {rankedProducts
                 .slice((page - 1) * productLimit, page * productLimit)
                 .map((p) => (
                   <tr key={p.id}>
@@ -307,8 +375,8 @@ export default function SalesReport() {
                 <tr>
                   <td colSpan="3">
                     {data
-                      ? "No paid product sales in this period."
-                      : "Loading products…"}
+                      ? "No completed product sales in this period."
+                      : error || !valid ? "Report unavailable." : "Loading products…"}
                   </td>
                 </tr>
               )}
@@ -356,6 +424,39 @@ export default function SalesReport() {
           </nav>
         </footer>
       </section>
+      {data && <section className="sr-card sr-products">
+        <div className="sr-card-heading">
+          <div><h2>Orders in this period</h2>
+            <p className="sr-muted">Grouped by order date in India time. Totals include payments and refunds recorded for those orders.</p>
+          </div>
+          <span>{data.pagination.total} orders · {summary.cancelledOrders} cancelled</span>
+        </div>
+        <div className="cm-table-scroll">
+          <table className="cm-table">
+            <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Collected</th><th>Refunded</th><th>Net sales</th></tr></thead>
+            <tbody>
+              {data.orders.map((order) => <tr key={order.id}>
+                <td><Link to={`/admin/orders/${order.id}`}>{order.orderId}</Link></td>
+                <td>{date(order.createdAt)}</td>
+                <td>{label(order.orderStatus)}</td>
+                <td>{money(order.collected)}</td>
+                <td>{money(order.completedRefund)}</td>
+                <td>{money(order.netSales)}</td>
+              </tr>)}
+              {!data.orders.length && <tr><td colSpan={6}>No orders in this period.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <footer className="sr-product-footer">
+          <nav aria-label="Order pagination">
+            <button type="button" aria-label="Previous order page" disabled={data.pagination.page === 1}
+              onClick={() => change("page", String(data.pagination.page - 1))}>‹</button>
+            <span>{data.pagination.page} / {data.pagination.totalPages}</span>
+            <button type="button" aria-label="Next order page" disabled={data.pagination.page === data.pagination.totalPages}
+              onClick={() => change("page", String(data.pagination.page + 1))}>›</button>
+          </nav>
+        </footer>
+      </section>}
     </section>
   );
 }

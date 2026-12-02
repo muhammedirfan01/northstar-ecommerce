@@ -5,7 +5,11 @@ const walletTransactionSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, required: true, ref: "User" },
     orderId: { type: mongoose.Schema.Types.ObjectId, required: true, ref: "Order" },
-    operation: { type: String, enum: ["purchase", "refund"], required: true },
+    operation: {
+      type: String,
+      required: true,
+      match: /^(purchase|refund|item-refund:(cancel:[a-zA-Z0-9_-]{16,80}|return:[1-9][0-9]*))$/,
+    },
     type: { type: String, enum: ["credit", "debit"], required: true },
     amountPaise: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
     balanceAfterPaise: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },

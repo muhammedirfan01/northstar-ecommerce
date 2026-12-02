@@ -894,5 +894,28 @@
   .purchase-care-links { align-items: flex-start; flex-direction: column; }
 }
 
+.purchase-item-selection {
+  margin: 14px 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #dededb;
+  border-radius: 8px;
+}
+.purchase-item-selection legend { padding: 0 6px; font-weight: 600; }
+.purchase-item-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 0;
+}
+.purchase-item-choice + .purchase-item-choice { border-top: 1px solid #edede9; }
+.purchase-item-choice small, .purchase-item-status { display: block; }
+.purchase-item-choice select { padding: 6px 10px; }
+.purchase-request-items { padding-inline-start: 20px; }
+.checkout-coupons { margin: 16px 0; }
+.checkout-coupons ul { list-style: none; padding: 0; }
+.checkout-coupons li { justify-content: space-between; }
+
 label.purchase-return-choice { display: block; cursor: pointer; }
 .purchase-return-choice:focus-within { outline: 2px solid #8c7b58; outline-offset: 3px; }

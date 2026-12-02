@@ -61,20 +61,96 @@ const paymentTotalsStep = {
         0,
       ],
     },
-    completedRefund: {
+    legacyRefund: {
       $cond: [
-        { $eq: ["$refund.status", "completed"] },
+        { $and: [
+          { $eq: ["$refund.status", "completed"] },
+          { $ne: ["$refund.reason", "duplicate_payment"] },
+        ] },
         { $ifNull: ["$refund.amount", 0] },
         0,
       ],
     },
   },
 };
+const completedRefundStep = {
+  $set: { completedRefund: { $add: ["$legacyRefund", { $ifNull: ["$itemRefundPaise", 0] }] } },
+};
+
+const productRanking = [
+  {
+    $match: {
+      orderStatus: "delivered",
+      paymentStatus: "paid",
+      $nor: [
+        { "returnRequest.status": "completed", "returnRequest.items.0": { $exists: false },
+          "returnRequest.resolution": { $ne: "replacement" } },
+      ],
+    },
+  },
+  { $sort: { createdAt: -1, _id: -1 } },
+  { $unwind: "$items" },
+  {
+    $set: {
+      retainedQuantity: { $max: [0, { $subtract: [
+        "$items.quantity",
+        { $add: [
+          { $ifNull: ["$items.cancelledQuantity", 0] },
+          { $ifNull: ["$items.returnedQuantity", 0] },
+        ] },
+      ] }] },
+      merchandiseLine: { $ifNull: [
+        "$items.netMerchandisePaise",
+        { $cond: [
+          { $gt: ["$subtotal", 0] },
+          { $multiply: [
+            { $max: [0, { $subtract: ["$subtotal", { $ifNull: ["$discount", 0] }] }] },
+            { $divide: ["$items.lineTotalPaise", "$subtotal"] },
+          ] },
+          0,
+        ] },
+      ] },
+    },
+  },
+  { $match: { retainedQuantity: { $gt: 0 }, "items.productId": { $ne: null } } },
+  {
+    $group: {
+      _id: "$items.productId",
+      name: { $first: "$items.productName" },
+      image: { $first: "$items.productImage" },
+      units: { $sum: "$retainedQuantity" },
+      netSales: {
+        $sum: {
+          $multiply: [
+            { $subtract: [
+              "$merchandiseLine",
+              { $toLong: { $floor: { $divide: [
+                { $multiply: [
+                  { $toDecimal: "$merchandiseLine" },
+                  { $subtract: ["$items.quantity", "$retainedQuantity"] },
+                ] },
+                "$items.quantity",
+              ] } } },
+            ] },
+            { $cond: [
+              { $gt: ["$collected", 0] },
+              { $max: [0, { $subtract: [1, { $divide: ["$legacyRefund", "$collected"] }] }] },
+              1,
+            ] },
+          ],
+        },
+      },
+    },
+  },
+  { $sort: { units: -1, netSales: -1, _id: 1 } },
+  { $project: { _id: 0, id: { $toString: "$_id" }, name: 1, image: 1, units: 1, netSales: { $round: ["$netSales", 0] } } },
+];
 export async function salesReport(requestData) {
   const { filter, query, group, sort, from, to } = validateReportFilters(requestData);
   const [reportData] = await Order.aggregate([
     { $match: filter },
     paymentTotalsStep,
+    completedRefundStep,
     {
       $facet: {
         summary: [
@@ -84,6 +160,7 @@ export async function salesReport(requestData) {
               orders: { $sum: 1 },
               collected: { $sum: "$collected" },
               refunded: { $sum: "$completedRefund" },
+              cancelledOrders: { $sum: { $cond: [{ $eq: ["$orderStatus", "cancelled"] }, 1, 0] } },
               completedOrders: {
                 $sum: {
                   $cond: [
@@ -142,72 +219,7 @@ export async function salesReport(requestData) {
             },
           },
         ],
-        topProducts: [
-          {
-            $match: {
-              paymentStatus: { $in: ["paid", "refunded"] },
-              subtotal: { $gt: 0 },
-              totalAmount: { $gt: 0 },
-            },
-          },
-          {
-            $set: {
-              merchandiseNet: {
-                $multiply: [
-                  {
-                    $max: [
-                      0,
-                      {
-                        $subtract: ["$subtotal", { $ifNull: ["$discount", 0] }],
-                      },
-                    ],
-                  },
-                  {
-                    $max: [
-                      0,
-                      {
-                        $subtract: [
-                          1,
-                          { $divide: ["$completedRefund", "$totalAmount"] },
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
-            },
-          },
-          { $match: { merchandiseNet: { $gt: 0 } } },
-          { $sort: { createdAt: -1, _id: -1 } },
-          { $unwind: "$items" },
-          {
-            $group: {
-              _id: "$items.productId",
-              name: { $first: "$items.productName" },
-              image: { $first: "$items.productImage" },
-              units: { $sum: "$items.quantity" },
-              netSales: {
-                $sum: {
-                  $multiply: [
-                    "$merchandiseNet",
-                    { $divide: ["$items.lineTotalPaise", "$subtotal"] },
-                  ],
-                },
-              },
-            },
-          },
-          { $sort: { netSales: -1, _id: 1 } },
-          {
-            $project: {
-              _id: 0,
-              id: { $toString: "$_id" },
-              name: 1,
-              image: 1,
-              units: 1,
-              netSales: { $round: ["$netSales", 0] },
-            },
-          },
-        ],
+        topProducts: productRanking,
         orders: [
           { $sort: sort },
           { $skip: (query.page - 1) * query.limit },
@@ -222,7 +234,17 @@ export async function salesReport(requestData) {
     refunded: 0,
     completedOrders: 0,
     completedSales: 0,
+    cancelledOrders: 0,
   };
+  const totalPages = Math.max(1, Math.ceil(summary.orders / query.limit));
+  const page = Math.min(query.page, totalPages);
+  let orders = reportData.orders;
+  if (page !== query.page) {
+    orders = await Order.aggregate([
+      { $match: filter }, { $sort: sort }, { $skip: (page - 1) * query.limit },
+      { $limit: query.limit }, paymentTotalsStep, completedRefundStep,
+    ]);
+  }
   return {
     status: 200,
     body: {
@@ -230,19 +252,20 @@ export async function salesReport(requestData) {
       data: {
         from,
         to,
-        summary,
+        summary: {
+          ...summary,
+          netSales: summary.collected - summary.refunded,
+          unitsSold: reportData.topProducts.reduce((sum, product) => sum + product.units, 0),
+        },
         trend: reportData.trend,
         topProducts: reportData.topProducts,
-        orders: reportData.orders.map((order) => ({
+        orders: orders.map((order) => ({
           ...formatOrder(order),
+          collected: order.collected,
           completedRefund: order.completedRefund,
+          netSales: order.collected - order.completedRefund,
         })),
-        pagination: {
-          page: query.page,
-          limit: query.limit,
-          total: summary.orders,
-          totalPages: Math.max(1, Math.ceil(summary.orders / query.limit)),
-        },
+        pagination: { page, limit: query.limit, total: summary.orders, totalPages },
       },
     },
   };
@@ -262,20 +285,24 @@ export async function exportSales(requestData) {
       "Payment method",
       "Payment status",
       "Order status",
+      "Campaign discount INR",
+      "Coupon discount INR",
+      "Coupon code",
+      "Item refunds INR",
     ]
       .map(formatCsvValue)
       .join(","),
   ];
-  for await (const order of Order.find(filter).sort(sort).cursor()) {
-    const collected = ["paid", "refunded"].includes(order.paymentStatus)
-        ? order.totalAmount
-        : 0,
-      refunded = order.refund?.status === "completed" ? order.refund.amount : 0;
+  const orders = Order.aggregate([
+    { $match: filter }, { $sort: sort }, paymentTotalsStep, completedRefundStep,
+  ]).cursor();
+  for await (const order of orders) {
+    const { collected, completedRefund: refunded } = order;
     lines.push(
       [
         order.orderId,
         order.createdAt.toISOString(),
-        order.customer?.name || order.shippingAddress.name,
+        order.customer?.name || order.shippingAddress?.name || "",
         order.customer?.email,
         (order.totalAmount / 100).toFixed(2),
         (collected / 100).toFixed(2),
@@ -284,6 +311,10 @@ export async function exportSales(requestData) {
         order.paymentMethod,
         order.paymentStatus,
         order.orderStatus,
+        ((order.offerDiscount || 0) / 100).toFixed(2),
+        ((order.couponDiscount ?? Math.max(0, (order.discount || 0) - (order.offerDiscount || 0))) / 100).toFixed(2),
+        order.couponCode,
+        ((order.itemRefundPaise || 0) / 100).toFixed(2),
       ]
         .map(formatCsvValue)
         .join(","),

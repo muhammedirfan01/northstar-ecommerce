@@ -7,13 +7,14 @@ import mongoose from "mongoose";
 import ShoppingList from "../models/ShoppingList.js";
 import Product from "../models/Product.js";
 import Coupon from "../models/Coupon.js";
+import { quoteCoupon } from "./couponService.js";
 import { MAX_CART_QUANTITY } from "../constants/shopping.js";
 
 // Order preview and order placement use these same product checks and price calculations.
 export async function calculateOrder(formData) {
-  const errorResponse = (status, message) => ({
+  const errorResponse = (status, message, code) => ({
     status,
-    body: { success: false, message },
+    body: { success: false, message, ...(code ? { code } : {}) },
   });
   try {
     const list = formData.body.buyNow
@@ -89,26 +90,17 @@ export async function calculateOrder(formData) {
     const eligibleSubtotal = subtotal - offerDiscount;
     let discount = 0,
       couponId = null;
-    if (couponCode) {
+    const normalizedCode = couponCode?.trim().toUpperCase();
+    if (normalizedCode) {
       const coupon = await Coupon.findOne({
-        code: couponCode.trim().toUpperCase(),
+        code: normalizedCode,
         deletedAt: null,
       }).session(formData.session || null);
-      if (!coupon || !coupon.isActive) return errorResponse(400, "Invalid coupon");
-      const now = new Date();
-      if (now < coupon.startDate || now >= coupon.expiryDate)
-        return errorResponse(400, "Coupon expired or not started");
-      if (eligibleSubtotal < coupon.minPurchasePaise)
-        return errorResponse(400, "Minimum purchase amount not reached");
-      if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit)
-        return errorResponse(409, "Coupon usage limit reached");
-      discount =
-        coupon.discountType === "percentage"
-          ? Math.floor((eligibleSubtotal * coupon.discountValue) / 100)
-          : coupon.discountValue;
-      if (coupon.maxDiscountPaise !== null)
-        discount = Math.min(discount, coupon.maxDiscountPaise);
-      discount = Math.min(discount, eligibleSubtotal);
+      const eligibility = quoteCoupon(coupon, eligibleSubtotal);
+      if (eligibility.status)
+        return errorResponse(eligibility.status, eligibility.message,
+          formData.enforceAvailability ? "COUPON_UNAVAILABLE" : undefined);
+      discount = eligibility.discountPaise;
       couponId = coupon._id;
     }
     if (!mongoose.isValidObjectId(addressId))
@@ -149,6 +141,7 @@ export async function calculateOrder(formData) {
         appliedOffers,
         totalAmount,
         couponId,
+        ...(normalizedCode ? { couponCode: normalizedCode } : {}),
         cartId: list._id,
         cartVersion: list.__v ?? 0,
       },

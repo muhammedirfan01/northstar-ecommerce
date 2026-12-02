@@ -1,4 +1,5 @@
-import RequestHistory from "../../orders/RequestHistory.jsx";
+import RequestHistory, { ItemCancellationHistory } from "../../orders/RequestHistory.jsx";
+import { RequestedItems } from "../../orders/OrderItemSelection.jsx";
 import ReplacementProgress from "../../orders/ReplacementProgress.jsx";
 import OrderActionDialog from "./OrderActionDialog.jsx";
 import { canMarkPaid } from "./orderRules.js";
@@ -163,7 +164,11 @@ export default function AdminOrderDetails() {
                           </div>
                         </div>
                       </td>
-                      <td>{item.quantity}</td>
+                      <td>
+                        {item.quantity}
+                        {item.cancelledQuantity > 0 && <small className="business-block">{item.cancelledQuantity} cancelled</small>}
+                        {item.returnedQuantity > 0 && <small className="business-block">{item.returnedQuantity} returned</small>}
+                      </td>
                       <td className="catalog-price">
                         {money(item.lineTotalPaise)}
                       </td>
@@ -211,8 +216,11 @@ export default function AdminOrderDetails() {
                 {[
                   ["Subtotal", order.subtotal],
                   ["Delivery", order.shippingCharge],
-                  ["Discount", -order.discount],
+                  [order.couponCode ? "Discount including " + order.couponCode : "Discount", -order.discount],
                   ["Tax", order.tax || 0],
+                  ...(order.originalTotalAmount > order.totalAmount
+                    ? [["Cancelled before payment", order.totalAmount - order.originalTotalAmount]]
+                    : []),
                   ["Total", order.totalAmount],
                 ].map(([name, value]) => (
                   <div key={name}>
@@ -245,6 +253,7 @@ export default function AdminOrderDetails() {
                 <h2>{order.returnRequest.resolution === "replacement" ? "Replacement request" : "Return"}: {order.returnRequest.status}</h2>
                 <ReplacementProgress order={order} busy={busy} onAdvance={(status) => action(() => API.post(base + "/return/replacement", { status, requestCycle: order.returnRequest.cycle || 1 }))} />
                 <RequestHistory order={order} />
+                <RequestedItems order={order} selection={order.returnRequest.items} />
                 <p>{order.returnRequest.reason}</p>
                 {order.returnRequest.description && (
                   <p>{order.returnRequest.description}</p>
@@ -303,6 +312,13 @@ export default function AdminOrderDetails() {
                 </p>
               </section>
             )}
+          <ItemCancellationHistory order={order} />
+          {Boolean(order.itemRefundPaise) && (
+            <section className="catalog-card">
+              <h2>Item refunds</h2>
+              <p>{money(order.itemRefundPaise)} credited to Northstar Wallet.</p>
+            </section>
+          )}
           {order.refund?.status && order.refund.status !== "none" && (
             <section className="catalog-card">
               <h2>Refund: {order.refund.status}</h2>

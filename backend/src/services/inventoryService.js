@@ -140,9 +140,9 @@ export async function updateProductStockTotal(productId, session) {
   );
 }
 // Put purchased quantities back into stock after cancellation or a return.
-export async function restorePurchasedStock(order, session) {
+export async function restorePurchasedStock(order, session, items) {
   if (order.inventoryRestoredAt) return;
-  for (const item of order.items) {
+  for (const item of items ?? order.items) {
     const filter = { _id: item.productId };
     const increment = { __v: 1 };
     if (item.variantId) {
@@ -164,7 +164,7 @@ export async function restorePurchasedStock(order, session) {
     }
     if (item.variantId) await updateProductStockTotal(item.productId, session);
   }
-  order.inventoryRestoredAt = new Date();
+  if (!items) order.inventoryRestoredAt = new Date();
 }
 
 export function validateInventoryFilters(searchOptions = {}) {

@@ -11,9 +11,26 @@ const orderItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1 },
     unitPricePaise: { type: Number, required: true, min: 0 },
     lineTotalPaise: { type: Number, required: true, min: 0 },
+    netMerchandisePaise: { type: Number, min: 0 },
+    paidLinePaise: { type: Number, min: 0 },
+    cancelledQuantity: { type: Number, min: 0, default: 0 },
+    returnedQuantity: { type: Number, min: 0, default: 0 },
   },
   { _id: false }
 );
+
+const itemSelectionSchema = new mongoose.Schema({
+  line: { type: Number, required: true, min: 0 },
+  quantity: { type: Number, required: true, min: 1 },
+}, { _id: false });
+
+const itemCancellationSchema = new mongoose.Schema({
+  requestId: { type: String, required: true },
+  reason: { type: String, default: "" },
+  items: { type: [itemSelectionSchema], required: true },
+  refundPaise: { type: Number, default: 0, min: 0 },
+  at: { type: Date, required: true },
+}, { _id: false });
 
 const shippingAddressSchema = new mongoose.Schema(
   {
@@ -31,8 +48,8 @@ const shippingAddressSchema = new mongoose.Schema(
 const orderSchema = new mongoose.Schema(
   {
     requestId: { type: String },
-    legacyOrderId: { type: String, index: true },
     requestFingerprint: { type: String },
+    legacyOrderId: { type: String, index: true },
 
     couponId: { type: mongoose.Schema.Types.ObjectId, ref: "Coupon", default: null },
     razorpayOrderId: { type: String },
@@ -45,9 +62,15 @@ const orderSchema = new mongoose.Schema(
     customer: { name: String, email: String, phone: String },
     inventoryRestoredAt: { type: Date, default: null },
     returnHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    itemCancellations: { type: [itemCancellationSchema], default: [] },
+    itemRefundPaise: { type: Number, default: 0, min: 0 },
+    originalTotalAmount: { type: Number, min: 0 },
+    couponCode: { type: String },
 
     returnRequest: {
       cycle: { type: Number, min: 1, default: 1 },
+      items: { type: [itemSelectionSchema], default: undefined },
+      refundPaise: { type: Number, min: 0, default: 0 },
       replacementReleasedAt: Date,
       resolution: { type: String, enum: ["refund", "replacement"], default: "refund" },
       replacementStatus: {

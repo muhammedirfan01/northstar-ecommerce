@@ -1,4 +1,4 @@
-import RequestHistory from "./RequestHistory.jsx";
+import RequestHistory, { ItemCancellationHistory } from "./RequestHistory.jsx";
 import { canRequestService } from "./requestEligibility.js";
 import WalletRefundNotice from "./WalletRefundNotice.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import "./purchase.css";
 import "./customer-orders.css";
 import OrderCard from "./OrderCard.jsx";
 import OrderInformation from "./OrderInformation.jsx";
+import { OrderItemSelection, RequestedItems } from "./OrderItemSelection.jsx";
 
 export default function CustomerOrders({ addToCart }) {
   const { id } = useParams();
@@ -232,6 +233,8 @@ function OrderDetails() {
   const [actionError, setActionError] = useState(""),
     [actionBusy, setBusy] = useState(false),
     [reason, setReason] = useState("");
+  const [selection, setSelection] = useState([]);
+  const cancellationAttempt = useRef(null);
   const [checking, setChecking] = useState(false);
   const [paymentFeedback, setPaymentFeedback] = useState("");
   const [paymentCheckError, setPaymentCheckError] = useState("");
@@ -266,6 +269,21 @@ function OrderDetails() {
     } finally {
       setBusy(false);
     }
+  }
+  function cancelItems(items) {
+    const fingerprint = JSON.stringify([items, reason]);
+    if (cancellationAttempt.current?.fingerprint !== fingerprint)
+      cancellationAttempt.current = { fingerprint, requestId: crypto.randomUUID() };
+    run(async () => {
+      const { data } = await API.post(`/orders/${id}/cancel`, {
+        reason,
+        ...(items ? { items, requestId: cancellationAttempt.current.requestId } : {}),
+      });
+      setOrder(data.data.order);
+      setSelection([]);
+      setReason("");
+      cancellationAttempt.current = null;
+    });
   }
   return (
     <main className="purchase-page">
@@ -308,17 +326,13 @@ function OrderDetails() {
                   className="purchase-panel"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    run(async () => {
-                      const { data } = await API.post(`/orders/${id}/cancel`, {
-                        reason,
-                      });
-                      setOrder(data.data.order);
-                    });
+                    if (!busy && selection.length) cancelItems(selection);
                   }}
                 >
                   <h2>Request cancellation</h2>
                   <p>Cancellation is available before your order is shipped.</p>
-                  {order.paymentMethod === "razorpay" && order.paymentStatus === "paid" && <p>Cancellation refunds the paid amount to your Northstar Wallet.</p>}
+                  {order.paymentStatus === "paid" && <p>Refunds for selected items go to your Northstar Wallet.</p>}
+                  <OrderItemSelection items={order.items} selection={selection} onChange={setSelection} disabled={busy} action="cancel" />
                   <label className="purchase-field">
                     <span>Cancellation reason (optional)</span>
                     <input
@@ -328,16 +342,15 @@ function OrderDetails() {
                       disabled={busy}
                     />
                   </label>
-                  <button disabled={busy}>Cancel order</button>
+                  <button disabled={busy || !selection.length}>Cancel selected items</button>{" "}
+                  <button type="button" disabled={busy} onClick={() => cancelItems()}>Cancel order</button>
                 </form>
               )}
+              <ItemCancellationHistory order={order} />
               {canRequestService(order) && (
                   <section className="purchase-panel">
-                    <h2>Need to return your order?</h2>
-                    <p>
-                      Send a return request for review. All items in this order
-                      are included.
-                    </p>
+                    <h2>Need to return an item?</h2>
+                    <p>Choose which items and quantities to return or replace.</p>
                     <Link
                       className="purchase-button purchase-primary"
                       to={`/orders/${id}/return${order.returnRequest?.status && order.returnRequest.status !== "none" ? "?newRequest=1" : ""}`}
@@ -351,6 +364,7 @@ function OrderDetails() {
                   <section className="purchase-panel">
                     <h2>{order.returnRequest.resolution === "replacement" ? "Replacement request" : "Return"}: {order.returnRequest.status}</h2>
                     <ReplacementProgress order={order} />
+                    <RequestedItems order={order} selection={order.returnRequest.items} />
                     <p>{order.returnRequest.reason}</p>
                     <CancelReturnButton order={order} onUpdate={setOrder} />
                     {order.returnRequest.description && (
