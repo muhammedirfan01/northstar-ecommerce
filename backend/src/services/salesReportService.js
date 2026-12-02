@@ -1,6 +1,8 @@
 // Calculate sales totals and prepare report downloads for the selected dates.
 
+import Category from "../models/Category.js";
 import Order from "../models/Order.js";
+import Product from "../models/Product.js";
 import { getOrderFilter, formatOrder } from "./customerOrderService.js";
 import { validateFormFields } from "../utils/formValidation.js";
 import { createValidationError } from "../utils/validation.js";
@@ -142,8 +144,46 @@ const productRanking = [
       },
     },
   },
-  { $sort: { units: -1, netSales: -1, _id: 1 } },
-  { $project: { _id: 0, id: { $toString: "$_id" }, name: 1, image: 1, units: 1, netSales: { $round: ["$netSales", 0] } } },
+  { $sort: { units: -1, name: 1, _id: 1 } },
+  {
+    $lookup: {
+      from: Product.collection.name,
+      localField: "_id",
+      foreignField: "_id",
+      as: "catalogProduct",
+    },
+  },
+  {
+    $lookup: {
+      from: Category.collection.name,
+      localField: "catalogProduct.category",
+      foreignField: "_id",
+      as: "catalogCategory",
+    },
+  },
+  {
+    $lookup: {
+      from: Category.collection.name,
+      localField: "catalogCategory.parent",
+      foreignField: "_id",
+      as: "catalogParent",
+    },
+  },
+  {
+    $project: {
+      _id: 0,
+      id: { $toString: "$_id" },
+      name: 1,
+      image: 1,
+      units: 1,
+      netSales: { $round: ["$netSales", 0] },
+      category: {
+        id: { $ifNull: [{ $toString: { $arrayElemAt: ["$catalogCategory._id", 0] } }, null] },
+        name: { $ifNull: [{ $arrayElemAt: ["$catalogCategory.name", 0] }, "Uncategorized"] },
+        parentName: { $ifNull: [{ $arrayElemAt: ["$catalogParent.name", 0] }, ""] },
+      },
+    },
+  },
 ];
 export async function salesReport(requestData) {
   const { filter, query, group, sort, from, to } = validateReportFilters(requestData);

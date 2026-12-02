@@ -4,7 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import Category from "../src/models/Category.js";
 import Order from "../src/models/Order.js";
+import Product from "../src/models/Product.js";
 import { salesReport } from "../src/services/salesReportService.js";
 
 test(
@@ -19,6 +21,18 @@ test(
     try {
       const a = new mongoose.Types.ObjectId(),
         b = new mongoose.Types.ObjectId();
+      const electronics = new mongoose.Types.ObjectId();
+      const headphones = new mongoose.Types.ObjectId();
+      const chargers = new mongoose.Types.ObjectId();
+      await Category.collection.insertMany([
+        { _id: electronics, name: "Electronics", nameKey: "electronics" },
+        { _id: headphones, name: "Headphones", nameKey: "headphones", parent: electronics },
+        { _id: chargers, name: "Chargers", nameKey: "chargers" },
+      ]);
+      await Product.collection.insertMany([
+        { _id: a, category: chargers },
+        { _id: b, category: headphones },
+      ]);
       const row = (name, productId, amount, extra = {}) => ({
         orderId: name,
         createdAt: new Date("2026-11-10T04:00:00Z"),
@@ -77,10 +91,22 @@ test(
       assert.equal(monthly.summary.orders, 3);
 
       const premium = new mongoose.Types.ObjectId();
+      const budget = new mongoose.Types.ObjectId();
+      const legacy = new mongoose.Types.ObjectId();
+      await Product.collection.insertMany([
+        { _id: premium, category: headphones },
+        { _id: budget, category: headphones, deletedAt: new Date() },
+      ]);
       await Order.collection.insertMany([
         row("Premium", premium, 100000, {
           refund: { status: "completed", reason: "duplicate_payment", amount: 100000 },
           items: [{ productId: premium, productName: "Premium", quantity: 1, lineTotalPaise: 100000 }],
+        }),
+        row("Budget", budget, 1000, {
+          items: [{ productId: budget, productName: "Budget", quantity: 1, lineTotalPaise: 1000 }],
+        }),
+        row("Legacy", legacy, 0, {
+          items: [{ productId: legacy, productName: "Legacy", quantity: 1, lineTotalPaise: 0 }],
         }),
         row("Cancelled item", a, 90000, {
           orderStatus: "cancelled", items: [{ productId: a, quantity: 9, lineTotalPaise: 90000 }],
@@ -94,11 +120,15 @@ test(
       ]);
       const updated = (await get({ page: "99" })).body.data;
       assert.equal(updated.summary.refunded, 40000);
-      assert.equal(updated.summary.unitsSold, 8);
-      assert.deepEqual(updated.topProducts.map(({ id, units }) => [id, units]), [
-        [String(b), 4], [String(a), 3], [String(premium), 1],
+      assert.equal(updated.summary.unitsSold, 10);
+      assert.deepEqual(updated.topProducts.map(({ id, units, category }) => [id, units, category]), [
+        [String(b), 4, { id: String(headphones), name: "Headphones", parentName: "Electronics" }],
+        [String(a), 3, { id: String(chargers), name: "Chargers", parentName: "" }],
+        [String(budget), 1, { id: String(headphones), name: "Headphones", parentName: "Electronics" }],
+        [String(legacy), 1, { id: null, name: "Uncategorized", parentName: "" }],
+        [String(premium), 1, { id: String(headphones), name: "Headphones", parentName: "Electronics" }],
       ]);
-      assert.equal(updated.topProducts[2].netSales, 100000);
+      assert.equal(updated.topProducts.at(-1).netSales, 100000);
       assert.equal(updated.orders.length, 1);
       assert.equal(updated.pagination.page, updated.pagination.totalPages);
     } finally {

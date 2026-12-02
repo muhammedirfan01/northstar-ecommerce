@@ -82,6 +82,29 @@ function alignPreviousTrend(rows, from, to, duration, group) {
   return [...periods.values()];
 }
 
+function productCategoryKey(product) {
+  return product.category?.id ?? "uncategorized";
+}
+
+function groupByCategory(products) {
+  const groups = new Map();
+  for (const product of products) {
+    const key = productCategoryKey(product);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.products.push(product);
+    } else {
+      const category = product.category;
+      const name = category?.name || "Uncategorized";
+      groups.set(key, {
+        label: category?.parentName ? category.parentName + " / " + name : name,
+        products: [product],
+      });
+    }
+  }
+  return groups;
+}
+
 export default function SalesReport() {
   const [today] = useState(() => iso(Date.now() + 330 * 60000));
   const [, setParams] = useSearchParams();
@@ -111,7 +134,7 @@ export default function SalesReport() {
   const [busy, setBusy] = useState(false);
   const [productPage, setProductPage] = useState(1);
   const [productLimit, setProductLimit] = useState(6);
-  const [rankBy, setRankBy] = useState("units");
+  const [categoryFilter, setCategoryFilter] = useState("category-leaders");
   const presets = [
     ["Last 7 Days", iso(Date.parse(today) - 6 * DAY)],
     ["This Month", today.slice(0, 7) + "-01"],
@@ -128,10 +151,14 @@ export default function SalesReport() {
     setParams(next, { replace: true });
   }
   const products = data?.topProducts || [];
-  const rankedProducts = rankBy === "sales"
-    ? [...products].sort((a, b) => b.netSales - a.netSales || b.units - a.units)
-    : products;
-  const totalPages = Math.max(1, Math.ceil(products.length / productLimit));
+  const categories = groupByCategory(products);
+  const options = [...categories].sort(([, a], [, b]) => a.label.localeCompare(b.label));
+  const selectedCategory = categories.get(categoryFilter);
+  const filter = selectedCategory || categoryFilter === "all-products" ? categoryFilter : "category-leaders";
+  const rankedProducts = selectedCategory?.products ?? (filter === "all-products"
+    ? products
+    : [...categories.values()].map(({ products: entries }) => entries[0]));
+  const totalPages = Math.max(1, Math.ceil(rankedProducts.length / productLimit));
   const page = Math.min(productPage, totalPages);
   const previousTrend = previous
     ? alignPreviousTrend(previous.trend, values.from, values.to, duration, values.group)
@@ -323,16 +350,20 @@ export default function SalesReport() {
       <section className="sr-card sr-products">
         <div className="sr-card-heading">
           <div>
-            <h2>Top-selling products</h2>
-            <p className="sr-muted">Paid, delivered units after cancellations and returns. Variants are grouped by product.</p>
+            <h2>Top-selling products by category</h2>
+            <p className="sr-muted">Ranked by paid, delivered units after cancellations and returns. Variants count toward the same product.</p>
           </div>
-          <label className="sr-rank">Rank by <select value={rankBy} onChange={(event) => {
-            setRankBy(event.target.value);
-            setProductPage(1);
-          }}>
-            <option value="units">Units sold</option>
-            <option value="sales">Net product sales</option>
-          </select></label>
+          <label className="sr-category-filter">
+            Category
+            <select value={filter} onChange={(event) => {
+              setCategoryFilter(event.target.value);
+              setProductPage(1);
+            }}>
+              <option value="category-leaders">Top product in each category</option>
+              <option value="all-products">All products</option>
+              {options.map(([key, category]) => <option key={key} value={key}>{category.label}</option>)}
+            </select>
+          </label>
         </div>
         <div className="cm-table-scroll">
           <table className="cm-table">
@@ -340,6 +371,7 @@ export default function SalesReport() {
               <tr>
                 <th>Product</th>
                 <th>Units sold</th>
+                <th>Category</th>
                 <th>Net product sales</th>
               </tr>
             </thead>
@@ -366,14 +398,15 @@ export default function SalesReport() {
                       </div>
                     </td>
                     <td>{p.units}</td>
+                    <td>{categories.get(productCategoryKey(p)).label}</td>
                     <td>
                       <strong>{money(p.netSales)}</strong>
                     </td>
                   </tr>
                 ))}
-              {!products.length && (
+              {!rankedProducts.length && (
                 <tr>
-                  <td colSpan="3">
+                  <td colSpan="4">
                     {data
                       ? "No completed product sales in this period."
                       : error || !valid ? "Report unavailable." : "Loading products…"}
@@ -385,8 +418,8 @@ export default function SalesReport() {
         </div>
         <footer className="sr-product-footer">
           <span>
-            {products.length
-              ? `Showing ${(page - 1) * productLimit + 1} – ${Math.min(page * productLimit, products.length)} of ${products.length} products`
+            {rankedProducts.length
+              ? `Showing ${(page - 1) * productLimit + 1} – ${Math.min(page * productLimit, rankedProducts.length)} of ${rankedProducts.length} ${filter === "category-leaders" ? "categories" : "products"}`
               : "0 products"}
           </span>
           <select

@@ -82,12 +82,12 @@
   gap: 12px;
   margin: 20px 0 0;
 }
-.sr-date-filters label, .sr-rank {
+.sr-date-filters label, .sr-category-filter {
   display: grid;
   gap: 5px;
   font-size: 13px;
 }
-.sr-date-filters :is(input, select), .sr-rank select {
+.sr-date-filters :is(input, select), .sr-category-filter select {
   padding: 8px;
   border: 1px solid #d7d3ce;
   border-radius: 6px;
